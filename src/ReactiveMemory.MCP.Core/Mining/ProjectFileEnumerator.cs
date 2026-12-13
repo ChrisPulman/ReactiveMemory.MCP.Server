@@ -7,20 +7,24 @@ namespace ReactiveMemory.MCP.Core.Mining;
 public static class ProjectFileEnumerator
 {
     /// <summary>Documents the ExcludedDirectories member.</summary>
-    private static readonly HashSet<string> ExcludedDirectories = new(StringComparer.OrdinalIgnoreCase)
-    {
+    private static readonly HashSet<string> ExcludedDirectories =
+    [
+        with(StringComparer.OrdinalIgnoreCase),
         ".git",
         "bin",
         "obj",
-    };
+    ];
+
+    /// <summary>Runs enumerate with the default options.</summary>
+    /// <param name="projectRoot">The project root value.</param>
+    /// <returns>The operation result.</returns>
+    public static IEnumerable<string> Enumerate(string projectRoot) => Enumerate(projectRoot, null);
 
     /// <summary>Enumerates accessible project files while ignoring excluded and reparse-point directories.</summary>
-    /// <param name="projectRoot">The project root.</param>
-    /// <param name="filePaths">Optional explicit candidates, which are constrained to the project root.</param>
+    /// <param name = "projectRoot">The project root.</param>
+    /// <param name = "filePaths">Optional explicit candidates, which are constrained to the project root.</param>
     /// <returns>A lazy stream of safe file paths.</returns>
-    public static IEnumerable<string> Enumerate(
-        string projectRoot,
-        IEnumerable<string>? filePaths = null)
+    public static IEnumerable<string> Enumerate(string projectRoot, IEnumerable<string>? filePaths)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(projectRoot);
         var root = Path.GetFullPath(projectRoot);
@@ -28,8 +32,8 @@ public static class ProjectFileEnumerator
     }
 
     /// <summary>Enumerates explicit file candidates constrained to a root.</summary>
-    /// <param name="root">The normalized project root.</param>
-    /// <param name="filePaths">The explicit candidates.</param>
+    /// <param name = "root">The normalized project root.</param>
+    /// <param name = "filePaths">The explicit candidates.</param>
     /// <returns>The valid candidates.</returns>
     private static IEnumerable<string> EnumerateExplicit(string root, IEnumerable<string> filePaths)
     {
@@ -43,7 +47,7 @@ public static class ProjectFileEnumerator
     }
 
     /// <summary>Enumerates the accessible directory tree beneath a root.</summary>
-    /// <param name="root">The normalized project root.</param>
+    /// <param name = "root">The normalized project root.</param>
     /// <returns>The accessible files.</returns>
     private static IEnumerable<string> EnumerateTree(string root)
     {
@@ -80,7 +84,7 @@ public static class ProjectFileEnumerator
 
     /// <summary>Documents the IsSafeDirectory member.</summary>
     /// <returns>The operation result.</returns>
-    /// <param name="directory">The directory value.</param>
+    /// <param name = "directory">The directory value.</param>
     private static bool IsSafeDirectory(string directory)
     {
         if (ExcludedDirectories.Contains(Path.GetFileName(directory)))
@@ -100,13 +104,10 @@ public static class ProjectFileEnumerator
 
     /// <summary>Documents the TryResolveFile member.</summary>
     /// <returns>The operation result.</returns>
-    /// <param name="root">The root value.</param>
-    /// <param name="candidate">The candidate value.</param>
-    /// <param name="resolved">The resolved value.</param>
-    private static bool TryResolveFile(
-        string root,
-        string candidate,
-        out string resolved)
+    /// <param name = "root">The root value.</param>
+    /// <param name = "candidate">The candidate value.</param>
+    /// <param name = "resolved">The resolved value.</param>
+    private static bool TryResolveFile(string root, string candidate, out string resolved)
     {
         resolved = string.Empty;
         if (string.IsNullOrWhiteSpace(candidate))
@@ -118,7 +119,8 @@ public static class ProjectFileEnumerator
         {
             var fullPath = Path.GetFullPath(candidate, root);
             var rootPrefix = Path.TrimEndingDirectorySeparator(root) + Path.DirectorySeparatorChar;
-            var comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+            var comparison =
+                OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
             if (!fullPath.StartsWith(rootPrefix, comparison) || !File.Exists(fullPath))
             {
                 return false;
@@ -127,7 +129,10 @@ public static class ProjectFileEnumerator
             resolved = fullPath;
             return true;
         }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        catch (Exception exception) when (exception is IOException
+            or UnauthorizedAccessException
+            or ArgumentException
+            or NotSupportedException)
         {
             return false;
         }

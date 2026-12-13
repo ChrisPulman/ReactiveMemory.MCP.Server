@@ -11,8 +11,8 @@ public sealed class ProjectCatalogHostedService : IHostedService
     /// <summary>Documents the _catalog member.</summary>
     private readonly ProjectCatalogService _catalog;
 
-    /// <summary>Initializes a new instance of the <see cref="ProjectCatalogHostedService"/> class.</summary>
-    /// <param name="catalog">The singleton catalog worker.</param>
+    /// <summary>Initializes a new instance of the <see cref = "ProjectCatalogHostedService"/> class.</summary>
+    /// <param name = "catalog">The singleton catalog worker.</param>
     public ProjectCatalogHostedService(ProjectCatalogService catalog)
     {
         _catalog = catalog ?? throw new ArgumentNullException(nameof(catalog));
@@ -21,12 +21,12 @@ public sealed class ProjectCatalogHostedService : IHostedService
     /// <summary>Executes the StartAsync operation.</summary>
     /// <inheritdoc/>
     /// <returns>The operation result.</returns>
-    /// <param name="cancellationToken">The cancellationToken value.</param>
+    /// <param name = "cancellationToken">The cancellationToken value.</param>
     public Task StartAsync(CancellationToken cancellationToken) => _catalog.StartAsync(cancellationToken);
 
     /// <summary>Executes the StopAsync operation.</summary>
     /// <inheritdoc/>
     /// <returns>The operation result.</returns>
-    /// <param name="cancellationToken">The cancellationToken value.</param>
+    /// <param name = "cancellationToken">The cancellationToken value.</param>
     public Task StopAsync(CancellationToken cancellationToken) => _catalog.StopAsync(cancellationToken);
 }

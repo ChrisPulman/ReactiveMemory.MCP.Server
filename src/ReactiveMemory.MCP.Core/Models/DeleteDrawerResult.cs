@@ -7,7 +7,9 @@ namespace ReactiveMemory.MCP.Core.Models;
 /// Represents the result of an attempt to delete a drawer, including the outcome, the drawer identifier, and an
 /// optional error message.
 /// </summary>
-/// <param name="Success">true if the drawer was successfully deleted; otherwise, false.</param>
-/// <param name="DrawerId">The unique identifier of the drawer that was the target of the delete operation.</param>
-/// <param name="Error">An optional error message describing the reason for failure if the operation was not successful; otherwise, null.</param>
+/// <param name = "Success">true if the drawer was successfully deleted; otherwise, false.</param>
+/// <param name = "DrawerId">The unique identifier of the drawer that was the target of the delete operation.</param>
+/// <param name = "Error">
+/// An optional error message describing the reason for failure if the operation was not successful; otherwise, null.
+/// </param>
 public sealed record DeleteDrawerResult(bool Success, string DrawerId, string? Error = null);

@@ -8,8 +8,10 @@ using ReactiveMemory.MCP.Core.Models;
 namespace ReactiveMemory.MCP.Core.Services;
 
 /// <summary>
-/// Fallback-safe local model runtime status service. It deliberately avoids a compile-time dependency on ONNX Runtime so the MCP server remains private/offline by default.
+/// Fallback-safe local model runtime status service. It deliberately avoids a compile-time dependency on ONNX
+/// Runtime so the MCP server remains private/offline by default.
 /// </summary>
+[System.Diagnostics.DebuggerDisplay("{DebuggerDisplay,nq}")]
 public sealed class LocalModelRuntimeStatusProvider : ILocalModelRuntime
 {
     /// <summary>Documents the ProviderComparer member.</summary>
@@ -30,6 +32,16 @@ public sealed class LocalModelRuntimeStatusProvider : ILocalModelRuntime
         _providerProbe = providerProbe ?? throw new ArgumentNullException(nameof(providerProbe));
     }
 
+    /// <summary>Gets the debugger display text.</summary>
+    [System.Diagnostics.DebuggerBrowsable(System.Diagnostics.DebuggerBrowsableState.Never)]
+    private string DebuggerDisplay
+    {
+        get
+        {
+            return GetType().Name;
+        }
+    }
+
     /// <summary>Executes the GetStatus operation.</summary>
     /// <inheritdoc />
     /// <returns>The operation result.</returns>
@@ -44,25 +56,33 @@ public sealed class LocalModelRuntimeStatusProvider : ILocalModelRuntime
         var tokenizerPath = LocalModelPath.NormalizeOptional(settings.TokenizerPath);
         var modelFilePresent = modelPath is not null && File.Exists(modelPath);
         var tokenizerFilePresent = tokenizerPath is not null && File.Exists(tokenizerPath);
-        var providers = providerPreference
-            .Select(provider => BuildProviderStatus(provider, availableRuntimeProviders, settings.AllowCpuFallback))
-            .ToList();
-        var requestedRuntimeAvailable = providerPreference.Any(provider => IsRuntimeProviderAvailable(provider, availableRuntimeProviders));
+        var providers = providerPreference.ConvertAll(provider => BuildProviderStatus(
+                provider,
+                availableRuntimeProviders,
+                settings.AllowCpuFallback));
+        var requestedRuntimeAvailable =
+            providerPreference.Exists(provider => IsRuntimeProviderAvailable(
+            provider,
+            availableRuntimeProviders));
         var requestsHashEmbedding = ProviderComparer.Equals(requestedEmbeddingProvider, "Hash");
         var embeddingProviderResolution = TryCreateEmbeddingProvider();
-        var localEmbeddingProviderAvailable = IsEmbeddingProviderAvailable(embeddingProviderResolution, settings.ExpectedEmbeddingDimensions);
-        var ready = IsReady(
-            settings.Enabled,
+        var ready = DetermineReadiness(
+            settings,
             requestsHashEmbedding,
-            modelFilePresent,
-            tokenizerFilePresent,
+            (modelFilePresent, tokenizerFilePresent),
             requestedRuntimeAvailable,
-            localEmbeddingProviderAvailable);
+            embeddingProviderResolution);
         var cpuFallbackActive = !ready && settings.AllowCpuFallback;
         var activeEmbeddingProvider = ready ? requestedEmbeddingProvider : "Hash";
-        var messages = BuildMessages(settings, requestsHashEmbedding, modelPath, tokenizerPath, modelFilePresent, tokenizerFilePresent, requestedRuntimeAvailable, embeddingProviderResolution.Reason, probe, ready, cpuFallbackActive);
-
-        return new LocalModelStatusResult(
+        var messages = BuildMessages(
+            settings,
+            requestsHashEmbedding,
+            (modelPath, tokenizerPath, modelFilePresent, tokenizerFilePresent),
+            requestedRuntimeAvailable,
+            embeddingProviderResolution.Reason,
+            probe.Error,
+            (ready, cpuFallbackActive));
+        return new(
             settings.Enabled,
             ready,
             requestedEmbeddingProvider,
@@ -89,16 +109,19 @@ public sealed class LocalModelRuntimeStatusProvider : ILocalModelRuntime
     /// <inheritdoc />
     /// <returns>The operation result.</returns>
     public LocalEmbeddingProviderResolution TryCreateEmbeddingProvider()
-        => LocalEmbeddingProviderResolution.Unavailable("No local embedding provider runtime is linked; deterministic hash fallback remains active.");
+        =>
+            LocalEmbeddingProviderResolution.Unavailable(
+                "No local embedding provider runtime is linked; deterministic hash fallback " +
+            "remains active.");
 
     /// <summary>Documents the NormalizeProviderPreference member.</summary>
-    /// <returns>The operation result.</returns>
     /// <param name="providers">The providers value.</param>
+    /// <returns>The operation result.</returns>
     private static List<string> NormalizeProviderPreference(IReadOnlyCollection<string>? providers)
     {
         var normalized = providers is null
             ? []
-            : providers.Select(provider => NormalizeProviderName(provider, string.Empty))
+            : providers.Select(static provider => NormalizeProviderName(provider, string.Empty))
                 .Where(static provider => provider.Length > 0)
                 .Distinct(ProviderComparer)
                 .ToList();
@@ -111,18 +134,21 @@ public sealed class LocalModelRuntimeStatusProvider : ILocalModelRuntime
     }
 
     /// <summary>Documents the NormalizeProviderName member.</summary>
-    /// <returns>The operation result.</returns>
     /// <param name="provider">The provider value.</param>
     /// <param name="fallback">The fallback value.</param>
+    /// <returns>The operation result.</returns>
     private static string NormalizeProviderName(string? provider, string fallback)
         => string.IsNullOrWhiteSpace(provider) ? fallback : provider.Trim();
 
     /// <summary>Documents the BuildProviderStatus member.</summary>
-    /// <returns>The operation result.</returns>
     /// <param name="provider">The provider value.</param>
     /// <param name="availableRuntimeProviders">The availableRuntimeProviders value.</param>
     /// <param name="allowCpuFallback">The allowCpuFallback value.</param>
-    private static LocalModelProviderStatus BuildProviderStatus(string provider, IReadOnlySet<string> availableRuntimeProviders, bool allowCpuFallback)
+    /// <returns>The operation result.</returns>
+    private static LocalModelProviderStatus BuildProviderStatus(
+        string provider,
+        IReadOnlySet<string> availableRuntimeProviders,
+        bool allowCpuFallback)
     {
         var runtimeAvailable = IsRuntimeProviderAvailable(provider, availableRuntimeProviders);
         var isCpu = ProviderComparer.Equals(provider, "CPU");
@@ -133,13 +159,13 @@ public sealed class LocalModelRuntimeStatusProvider : ILocalModelRuntime
             (_, true) => "Deterministic CPU/hash fallback is available without ONNX Runtime.",
             _ => "Execution provider was not reported by the optional local model runtime.",
         };
-        return new LocalModelProviderStatus(provider, true, available, runtimeAvailable, reason);
+        return new(provider, true, available, runtimeAvailable, reason);
     }
 
     /// <summary>Documents the IsRuntimeProviderAvailable member.</summary>
-    /// <returns>The operation result.</returns>
     /// <param name="provider">The provider value.</param>
     /// <param name="availableRuntimeProviders">The availableRuntimeProviders value.</param>
+    /// <returns>The operation result.</returns>
     private static bool IsRuntimeProviderAvailable(string provider, IReadOnlySet<string> availableRuntimeProviders)
     {
         if (availableRuntimeProviders.Contains(provider))
@@ -160,31 +186,23 @@ public sealed class LocalModelRuntimeStatusProvider : ILocalModelRuntime
         return aliases.Any(availableRuntimeProviders.Contains);
     }
 
-    /// <summary>Documents the BuildMessages member.</summary>
-    /// <returns>The operation result.</returns>
-    /// <param name="settings">The settings value.</param>
-    /// <param name="requestsHashEmbedding">The requestsHashEmbedding value.</param>
-    /// <param name="modelPath">The modelPath value.</param>
-    /// <param name="tokenizerPath">The tokenizerPath value.</param>
-    /// <param name="modelFilePresent">The modelFilePresent value.</param>
-    /// <param name="tokenizerFilePresent">The tokenizerFilePresent value.</param>
-    /// <param name="requestedRuntimeAvailable">The requestedRuntimeAvailable value.</param>
-    /// <param name="embeddingProviderReason">The embeddingProviderReason value.</param>
-    /// <param name="probe">The probe value.</param>
-    /// <param name="ready">The ready value.</param>
-    /// <param name="cpuFallbackActive">The cpuFallbackActive value.</param>
+    /// <summary>Builds diagnostics from local runtime configuration and readiness.</summary>
+    /// <param name="settings">The local model settings.</param>
+    /// <param name="requestsHashEmbedding">Whether hash embeddings were requested.</param>
+    /// <param name="files">The model paths and availability.</param>
+    /// <param name="requestedRuntimeAvailable">Whether a requested runtime was found.</param>
+    /// <param name="embeddingProviderReason">The optional embedding failure reason.</param>
+    /// <param name="probeError">The optional runtime probe error.</param>
+    /// <param name="outcome">The readiness and CPU fallback result.</param>
+    /// <returns>The diagnostic messages.</returns>
     private static List<string> BuildMessages(
         LocalModelOptions settings,
         bool requestsHashEmbedding,
-        string? modelPath,
-        string? tokenizerPath,
-        bool modelFilePresent,
-        bool tokenizerFilePresent,
+        (string? Model, string? Tokenizer, bool ModelPresent, bool TokenizerPresent) files,
         bool requestedRuntimeAvailable,
         string? embeddingProviderReason,
-        LocalModelProviderProbeResult probe,
-        bool ready,
-        bool cpuFallbackActive)
+        string? probeError,
+        (bool Ready, bool CpuFallbackActive) outcome)
     {
         var messages = new List<string>();
         AddRuntimeModeMessage(messages, settings.Enabled, requestsHashEmbedding);
@@ -192,23 +210,46 @@ public sealed class LocalModelRuntimeStatusProvider : ILocalModelRuntime
         {
             AddConfigurationMessages(
                 messages,
-                modelPath,
-                tokenizerPath,
-                modelFilePresent,
-                tokenizerFilePresent,
+                files.Model,
+                files.Tokenizer,
+                files.ModelPresent,
+                files.TokenizerPresent,
                 requestedRuntimeAvailable,
                 embeddingProviderReason);
         }
 
-        AddOutcomeMessages(messages, probe.Error, ready, cpuFallbackActive);
+        AddOutcomeMessages(messages, probeError, outcome.Ready, outcome.CpuFallbackActive);
         return messages;
     }
+
+    /// <summary>Checks configuration and runtime availability for local embeddings.</summary>
+    /// <param name="settings">The local model configuration.</param>
+    /// <param name="requestsHashEmbedding">Whether deterministic hash embeddings were requested.</param>
+    /// <param name="files">The configured model and tokenizer availability.</param>
+    /// <param name="runtimeAvailable">Whether a configured execution provider is available.</param>
+    /// <param name="resolution">The embedding provider resolution.</param>
+    /// <returns>Whether local embeddings are ready.</returns>
+    private static bool DetermineReadiness(
+        LocalModelOptions settings,
+        bool requestsHashEmbedding,
+        (bool Model, bool Tokenizer) files,
+        bool runtimeAvailable,
+        LocalEmbeddingProviderResolution resolution)
+        => IsReady(
+            settings.Enabled,
+            requestsHashEmbedding,
+            files.Model,
+            files.Tokenizer,
+            runtimeAvailable,
+            IsEmbeddingProviderAvailable(resolution, settings.ExpectedEmbeddingDimensions));
 
     /// <summary>Determines whether the resolved embedding provider satisfies the configured dimensions.</summary>
     /// <param name="resolution">The provider resolution.</param>
     /// <param name="expectedDimensions">The optional required dimensions.</param>
     /// <returns><see langword="true"/> when the provider can be used.</returns>
-    private static bool IsEmbeddingProviderAvailable(LocalEmbeddingProviderResolution resolution, int? expectedDimensions)
+    private static bool IsEmbeddingProviderAvailable(
+        LocalEmbeddingProviderResolution resolution,
+        int? expectedDimensions)
         => resolution.IsAvailable &&
            resolution.Provider is not null &&
            (expectedDimensions is null || expectedDimensions == resolution.Provider.Dimensions);
@@ -247,7 +288,8 @@ public sealed class LocalModelRuntimeStatusProvider : ILocalModelRuntime
         }
         else if (requestsHashEmbedding)
         {
-            messages.Add("Local model runtime is enabled, but embedding provider is Hash; no model session is required.");
+            messages.Add("Local model runtime is enabled, but embedding provider is Hash; no model " +
+                "session is required.");
         }
     }
 
@@ -272,13 +314,16 @@ public sealed class LocalModelRuntimeStatusProvider : ILocalModelRuntime
         AddMissingFileMessage(messages, tokenizerPath, tokenizerFilePresent, "tokenizer");
         if (!requestedRuntimeAvailable)
         {
-            messages.Add("No requested local model execution provider was reported by the optional runtime probe.");
+            messages.Add("No requested local model execution provider was reported by the optional " +
+                "runtime probe.");
         }
 
-        if (!string.IsNullOrWhiteSpace(embeddingProviderReason))
+        if (string.IsNullOrWhiteSpace(embeddingProviderReason))
         {
-            messages.Add(embeddingProviderReason);
+            return;
         }
+
+        messages.Add(embeddingProviderReason);
     }
 
     /// <summary>Adds a missing path or file message.</summary>
@@ -303,7 +348,11 @@ public sealed class LocalModelRuntimeStatusProvider : ILocalModelRuntime
     /// <param name="probeError">The optional probe error.</param>
     /// <param name="ready">Whether the runtime is ready.</param>
     /// <param name="cpuFallbackActive">Whether CPU fallback is active.</param>
-    private static void AddOutcomeMessages(List<string> messages, string? probeError, bool ready, bool cpuFallbackActive)
+    private static void AddOutcomeMessages(
+        List<string> messages,
+        string? probeError,
+        bool ready,
+        bool cpuFallbackActive)
     {
         if (!string.IsNullOrWhiteSpace(probeError))
         {
@@ -312,13 +361,17 @@ public sealed class LocalModelRuntimeStatusProvider : ILocalModelRuntime
 
         if (cpuFallbackActive)
         {
-            messages.Add("CPU/hash fallback is active; memory search remains available without NPU/model files.");
+            messages.Add("CPU/hash fallback is active; memory search remains available without NPU/model " +
+                "files.");
         }
 
-        if (ready)
+        if (!ready)
         {
-            messages.Add("Local model runtime is configured and the requested provider probe reported availability.");
+            return;
         }
+
+        messages.Add("Local model runtime is configured and the requested provider probe reported " +
+            "availability.");
     }
 
     /// <summary>Documents the ProbeSafely member.</summary>
@@ -331,7 +384,7 @@ public sealed class LocalModelRuntimeStatusProvider : ILocalModelRuntime
         }
         catch (Exception ex)
         {
-            return new LocalModelProviderProbeResult([], _providerProbe.GetType().Name, ex.Message);
+            return new([], _providerProbe.GetType().Name, ex.Message);
         }
     }
 }

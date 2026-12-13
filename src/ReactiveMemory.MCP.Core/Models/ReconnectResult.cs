@@ -4,6 +4,6 @@
 namespace ReactiveMemory.MCP.Core.Models;
 
 /// <summary>Reconnect result for cache or backing-store refresh.</summary>
-/// <param name="Success">True when reconnect/reinitialization succeeded.</param>
-/// <param name="Message">Outcome message.</param>
+/// <param name = "Success">True when reconnect/reinitialization succeeded.</param>
+/// <param name = "Message">Outcome message.</param>
 public sealed record ReconnectResult(bool Success, string Message);

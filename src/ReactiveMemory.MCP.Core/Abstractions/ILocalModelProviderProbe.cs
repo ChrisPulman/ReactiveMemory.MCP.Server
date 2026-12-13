@@ -8,7 +8,10 @@ namespace ReactiveMemory.MCP.Core.Abstractions;
 /// <summary>Probes execution providers exposed by an optional local model backend such as ONNX Runtime.</summary>
 public interface ILocalModelProviderProbe
 {
-    /// <summary>Gets available runtime execution providers. Implementations must not throw when native/runtime assemblies are absent.</summary>
+    /// <summary>
+    /// Gets available runtime execution providers. Implementations must not throw when native/runtime assemblies
+    /// are absent.
+    /// </summary>
     /// <returns>Provider probe result.</returns>
     LocalModelProviderProbeResult Probe();
 }

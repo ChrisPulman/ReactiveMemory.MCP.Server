@@ -13,31 +13,43 @@ internal static class VectorText
     private const int TokenBufferCapacity = 32;
 
     /// <summary>Calculates query-token overlap with content.</summary>
-    /// <param name="queryText">The query text.</param>
-    /// <param name="content">The candidate content.</param>
+    /// <param name = "queryText">The query text.</param>
+    /// <param name = "content">The candidate content.</param>
     /// <returns>The normalized token-overlap score.</returns>
-    public static double TokenOverlap(string queryText, string content)
+    internal static double TokenOverlap(
+        string queryText,
+        string content) =>
+        TokenOverlap(
+        Tokenize(queryText).ToArray(),
+        Tokenize(content).ToHashSet(StringComparer.Ordinal));
+
+    /// <summary>Calculates overlap using already prepared tokens.</summary>
+    /// <param name = "queryTokens">Query tokens, including repetitions.</param>
+    /// <param name = "contentTokens">Unique content tokens.</param>
+    /// <returns>The normalized token-overlap score.</returns>
+    internal static double TokenOverlap(IReadOnlyList<string> queryTokens, IReadOnlySet<string> contentTokens)
     {
-        var queryTokens = Tokenize(queryText).ToArray();
-        if (queryTokens.Length == 0)
+        if (queryTokens.Count == 0 || contentTokens.Count == 0)
         {
             return 0;
         }
 
-        var contentTokens = Tokenize(content).ToHashSet(StringComparer.Ordinal);
-        if (contentTokens.Count == 0)
+        var matched = 0;
+        for (var index = 0; index < queryTokens.Count; index++)
         {
-            return 0;
+            if (contentTokens.Contains(queryTokens[index]))
+            {
+                matched++;
+            }
         }
 
-        var matched = queryTokens.Count(contentTokens.Contains);
-        return Math.Round((double)matched / queryTokens.Length, SimilarityDecimalPlaces);
+        return Math.Round((double)matched / queryTokens.Count, SimilarityDecimalPlaces);
     }
 
     /// <summary>Tokenizes text for lexical matching.</summary>
-    /// <param name="value">The text to tokenize.</param>
+    /// <param name = "value">The text to tokenize.</param>
     /// <returns>The normalized tokens.</returns>
-    private static IEnumerable<string> Tokenize(string value)
+    internal static IEnumerable<string> Tokenize(string value)
     {
         var buffer = new List<char>(TokenBufferCapacity);
         foreach (var character in value)
@@ -55,9 +67,11 @@ internal static class VectorText
             }
         }
 
-        if (buffer.Count > 0)
+        if (buffer.Count == 0)
         {
-            yield return new string(buffer.ToArray());
+            yield break;
         }
+
+        yield return new string(buffer.ToArray());
     }
 }

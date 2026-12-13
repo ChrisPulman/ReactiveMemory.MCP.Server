@@ -4,7 +4,10 @@
 namespace ReactiveMemory.MCP.Core.Models;
 
 /// <summary>Snapshot of learned prompt-reactive entities.</summary>
-/// <param name="People">Known person entities.</param>
-/// <param name="Projects">Known project entities.</param>
-/// <param name="Total">Total entity count.</param>
-public sealed record EntityListResult(IReadOnlyList<ReactiveMemoryEntity> People, IReadOnlyList<ReactiveMemoryEntity> Projects, int Total);
+/// <param name = "People">Known person entities.</param>
+/// <param name = "Projects">Known project entities.</param>
+/// <param name = "Total">Total entity count.</param>
+public sealed record EntityListResult(
+    IReadOnlyList<ReactiveMemoryEntity> People,
+    IReadOnlyList<ReactiveMemoryEntity> Projects,
+    int Total);

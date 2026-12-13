@@ -14,7 +14,10 @@ public sealed class DrawerStore : IDisposable
     private const int FileBufferSizeBytes = 16 * 1024;
 
     /// <summary>Documents the JsonOptions member.</summary>
-    private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web) { WriteIndented = true };
+    private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web)
+    {
+        WriteIndented = true
+    };
 
     /// <summary>Documents the _filePath member.</summary>
     private readonly string _filePath;
@@ -31,15 +34,17 @@ public sealed class DrawerStore : IDisposable
     /// <summary>Documents the _disposed member.</summary>
     private bool _disposed;
 
-    /// <summary>Initializes a new instance of the <see cref="DrawerStore"/> class.</summary>
-    /// <param name="options">ReactiveMemory options.</param>
+    /// <summary>Initializes a new instance of the <see cref = "DrawerStore"/> class.</summary>
+    /// <param name = "options">ReactiveMemory options.</param>
     public DrawerStore(ReactiveMemoryOptions options)
         : this(options?.DrawerStorePath ?? throw new ArgumentNullException(nameof(options)))
     {
     }
 
-    /// <summary>Initializes a new instance of the <see cref="DrawerStore"/> class with an explicit backing file path.</summary>
-    /// <param name="filePath">Backing JSON file path.</param>
+    /// <summary>
+    /// Initializes a new instance of the <see cref = "DrawerStore"/> class with an explicit backing file path.
+    /// </summary>
+    /// <param name = "filePath">Backing JSON file path.</param>
     public DrawerStore(string filePath)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(filePath);
@@ -96,7 +101,7 @@ public sealed class DrawerStore : IDisposable
     }
 
     /// <summary>Attempts to add the specified drawer record if it does not already exist.</summary>
-    /// <param name="drawer">The drawer value.</param>
+    /// <param name = "drawer">The drawer value.</param>
     /// <returns>The operation result.</returns>
     public async Task<DrawerRecord?> AddAsync(DrawerRecord drawer)
     {
@@ -122,7 +127,7 @@ public sealed class DrawerStore : IDisposable
     }
 
     /// <summary>Retrieves a single drawer by identifier.</summary>
-    /// <param name="drawerId">The drawerId value.</param>
+    /// <param name = "drawerId">The drawerId value.</param>
     /// <returns>The operation result.</returns>
     public async Task<DrawerRecord?> GetByIdAsync(string drawerId)
     {
@@ -140,7 +145,7 @@ public sealed class DrawerStore : IDisposable
     }
 
     /// <summary>Replaces an existing drawer by identifier.</summary>
-    /// <param name="drawer">The drawer value.</param>
+    /// <param name = "drawer">The drawer value.</param>
     /// <returns>The operation result.</returns>
     public async Task<bool> UpdateAsync(DrawerRecord drawer)
     {
@@ -176,7 +181,7 @@ public sealed class DrawerStore : IDisposable
     }
 
     /// <summary>Asynchronously deletes the item with the specified drawer identifier, if it exists.</summary>
-    /// <param name="drawerId">The drawerId value.</param>
+    /// <param name = "drawerId">The drawerId value.</param>
     /// <returns>The operation result.</returns>
     public async Task<bool> DeleteAsync(string drawerId)
     {
@@ -214,10 +219,12 @@ public sealed class DrawerStore : IDisposable
     /// <returns>The operation result.</returns>
     private async Task EnsureLoadedUnsafeAsync()
     {
-        if (_records is null || _recordsById is null)
+        if (_records is not null && _recordsById is not null)
         {
-            await LoadUnsafeAsync();
+            return;
         }
+
+        await LoadUnsafeAsync();
     }
 
     /// <summary>Documents the LoadUnsafeAsync member.</summary>
@@ -227,7 +234,7 @@ public sealed class DrawerStore : IDisposable
         if (!File.Exists(_filePath))
         {
             _records = [];
-            _recordsById = new(StringComparer.Ordinal);
+            _recordsById = [with(StringComparer.Ordinal)];
             return;
         }
 
@@ -240,24 +247,33 @@ public sealed class DrawerStore : IDisposable
         catch (JsonException ex)
         {
             var corruptPath = PreserveCorruptFile();
-            throw new InvalidOperationException($"Drawer store is not valid JSON. The unreadable file was preserved at '{corruptPath}'.", ex);
+            throw new InvalidOperationException(
+                $"Drawer store is not valid JSON. The unreadable file was preserved at '{corruptPath}'.",
+                ex);
         }
     }
 
     /// <summary>Documents the FlushUnsafeAsync member.</summary>
     /// <returns>The operation result.</returns>
-    private async Task FlushUnsafeAsync()
+    private Task FlushUnsafeAsync()
     {
-        await WriteFileUnsafeAsync(_records ?? []);
+        return WriteFileUnsafeAsync(_records ?? []);
     }
 
     /// <summary>Documents the WriteFileUnsafeAsync member.</summary>
     /// <returns>The operation result.</returns>
-    /// <param name="items">The items value.</param>
+    /// <param name = "items">The items value.</param>
     private async Task WriteFileUnsafeAsync(List<DrawerRecord> items)
     {
         var tempPath = $"{_filePath}.{Guid.NewGuid():N}.tmp";
-        await using (var stream = new FileStream(tempPath, FileMode.CreateNew, FileAccess.Write, FileShare.None, FileBufferSizeBytes, FileOptions.WriteThrough))
+        await using (var stream =
+            new FileStream(
+            tempPath,
+            FileMode.CreateNew,
+            FileAccess.Write,
+            FileShare.None,
+            FileBufferSizeBytes,
+            FileOptions.WriteThrough))
         {
             await JsonSerializer.SerializeAsync(stream, items, JsonOptions);
             await stream.FlushAsync();

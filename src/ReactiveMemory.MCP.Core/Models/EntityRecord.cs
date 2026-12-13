@@ -4,8 +4,8 @@
 namespace ReactiveMemory.MCP.Core.Models;
 
 /// <summary>A knowledge graph entity.</summary>
-/// <param name="Id">The Id value.</param>
-/// <param name="Name">The Name value.</param>
-/// <param name="Type">The Type value.</param>
-/// <param name="PropertiesJson">The PropertiesJson value.</param>
+/// <param name = "Id">The Id value.</param>
+/// <param name = "Name">The Name value.</param>
+/// <param name = "Type">The Type value.</param>
+/// <param name = "PropertiesJson">The PropertiesJson value.</param>
 public sealed record EntityRecord(string Id, string Name, string Type, string PropertiesJson);

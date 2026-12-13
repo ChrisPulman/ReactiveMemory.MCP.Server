@@ -16,13 +16,35 @@ public class GraphAndDiaryTests
     [Test]
     public async Task Traverse_And_Tunnel_Stats_Reflect_Shared_Vaults_Across_Sectors()
     {
-        var harness = await TestHarness.CreateAsync();
-        await ReactiveMemoryTools.AddDrawerAsync(harness.Service, "sector_code", "chromadb-setup", "Code setup details", "a.md", "test");
-        await ReactiveMemoryTools.AddDrawerAsync(harness.Service, "sector_project", "chromadb-setup", "Project planning for same vault", "b.md", "test");
-        await ReactiveMemoryTools.AddDrawerAsync(harness.Service, "sector_project", "sprint-planning", "Planning notes", "c.md", "test");
+        const string ChromadbSetup = "chromadb-setup";
 
-        var traverse = await ReactiveMemoryTools.TraverseAsync(harness.Service, "chromadb-setup", ExpectedPairCount);
-        var tunnels = await ReactiveMemoryTools.FindTunnelsAsync(harness.Service, "sector_code", "sector_project");
+        const string SectorProject = "sector_project";
+
+        var harness = await TestHarness.CreateAsync();
+        await ReactiveMemoryTools.AddDrawerAsync(
+            harness.Service,
+            "sector_code",
+            ChromadbSetup,
+            "Code setup details",
+            "a.md",
+            "test");
+        await ReactiveMemoryTools.AddDrawerAsync(
+            harness.Service,
+            SectorProject,
+            ChromadbSetup,
+            "Project planning for same vault",
+            "b.md",
+            "test");
+        await ReactiveMemoryTools.AddDrawerAsync(
+            harness.Service,
+            SectorProject,
+            "sprint-planning",
+            "Planning notes",
+            "c.md",
+            "test");
+
+        var traverse = await ReactiveMemoryTools.TraverseAsync(harness.Service, ChromadbSetup);
+        var tunnels = await ReactiveMemoryTools.FindTunnelsAsync(harness.Service, "sector_code", SectorProject);
         var stats = await ReactiveMemoryTools.GraphStatsAsync(harness.Service);
 
         await Assert.That(traverse.Results.Count).IsGreaterThanOrEqualTo(1);
@@ -35,23 +57,40 @@ public class GraphAndDiaryTests
     [Test]
     public async Task Explicit_Tunnels_Can_Be_Created_Listed_Followed_And_Deleted()
     {
-        var harness = await TestHarness.CreateAsync();
-        var source = await ReactiveMemoryTools.AddDrawerAsync(harness.Service, "sector_alpha", "decisions", "Alpha decision", "alpha.md", "test");
-        var target = await ReactiveMemoryTools.AddDrawerAsync(harness.Service, "sector_beta", "patterns", "Beta pattern", "beta.md", "test");
+        const string SectorAlpha = "sector_alpha";
 
-        var created = await ReactiveMemoryTools.CreateTunnelAsync(
+        const string Decisions = "decisions";
+
+        var harness = await TestHarness.CreateAsync();
+        var source = await ReactiveMemoryTools.AddDrawerAsync(
             harness.Service,
-            "sector_alpha",
-            "decisions",
+            SectorAlpha,
+            Decisions,
+            "Alpha decision",
+            "alpha.md",
+            "test");
+        var target = await ReactiveMemoryTools.AddDrawerAsync(
+            harness.Service,
             "sector_beta",
             "patterns",
-            "reference",
-            "Cross-sector relationship",
-            "tester",
-            source.DrawerId,
-            target.DrawerId);
-        var listed = await ReactiveMemoryTools.ListTunnelsAsync(harness.Service, "sector_alpha");
-        var followed = await ReactiveMemoryTools.FollowTunnelsAsync(harness.Service, "sector_alpha", "decisions");
+            "Beta pattern",
+            "beta.md",
+            "test");
+
+        var created = await ReactiveMemoryTools.CreateTunnelAsync(harness.Service, new()
+        {
+            SourceSector = SectorAlpha,
+            SourceVault = Decisions,
+            TargetSector = "sector_beta",
+            TargetVault = "patterns",
+            TunnelType = "reference",
+            Description = "Cross-sector relationship",
+            CreatedBy = "tester",
+            SourceDrawerId = source.DrawerId,
+            TargetDrawerId = target.DrawerId,
+        });
+        var listed = await ReactiveMemoryTools.ListTunnelsAsync(harness.Service, SectorAlpha);
+        var followed = await ReactiveMemoryTools.FollowTunnelsAsync(harness.Service, SectorAlpha, Decisions);
         var deleted = await ReactiveMemoryTools.DeleteTunnelAsync(harness.Service, created.Tunnel.TunnelId);
 
         await Assert.That(created.Success).IsTrue();
@@ -65,14 +104,24 @@ public class GraphAndDiaryTests
     [Test]
     public async Task Diary_Write_And_Read_Return_Latest_Entries()
     {
-        var harness = await TestHarness.CreateAsync();
-        await ReactiveMemoryTools.DiaryWriteAsync(harness.Service, "Hermes", "SESSION:2026-04-09|built.server|★★★", "general");
-        await ReactiveMemoryTools.DiaryWriteAsync(harness.Service, "Hermes", "SESSION:2026-04-10|verified.tests|★★★★", "tests");
+        const string Hermes = "Hermes";
 
-        var diary = await ReactiveMemoryTools.DiaryReadAsync(harness.Service, "Hermes", ExpectedPairCount);
+        var harness = await TestHarness.CreateAsync();
+        await ReactiveMemoryTools.DiaryWriteAsync(
+            harness.Service,
+            Hermes,
+            "SESSION:2026-04-09|built.server|★★★",
+            "general");
+        await ReactiveMemoryTools.DiaryWriteAsync(
+            harness.Service,
+            Hermes,
+            "SESSION:2026-04-10|verified.tests|★★★★",
+            "tests");
+
+        var diary = await ReactiveMemoryTools.DiaryReadAsync(harness.Service, Hermes, ExpectedPairCount);
         var checkpoint = await ReactiveMemoryTools.MemoriesFiledAwayAsync(harness.Service);
 
-        await Assert.That(diary.Agent).IsEqualTo("Hermes");
+        await Assert.That(diary.Agent).IsEqualTo(Hermes);
         await Assert.That(diary.Entries.Count).IsEqualTo(ExpectedPairCount);
         await Assert.That(diary.Entries[0].Topic).IsEqualTo("tests");
         await Assert.That(checkpoint.Found).IsTrue();

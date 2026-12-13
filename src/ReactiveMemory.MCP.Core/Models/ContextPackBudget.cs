@@ -4,9 +4,9 @@
 namespace ReactiveMemory.MCP.Core.Models;
 
 /// <summary>Defines the hard response bounds and per-source candidate count for a context-pack request.</summary>
-/// <param name="MaxItems">Maximum number of context items returned.</param>
-/// <param name="MaxCharacters">Maximum combined number of characters across returned item text.</param>
-/// <param name="SearchLimitPerSource">Maximum candidates requested from each recall source.</param>
+/// <param name = "MaxItems">Maximum number of context items returned.</param>
+/// <param name = "MaxCharacters">Maximum combined number of characters across returned item text.</param>
+/// <param name = "SearchLimitPerSource">Maximum candidates requested from each recall source.</param>
 public sealed record ContextPackBudget(int MaxItems = 8, int MaxCharacters = 6000, int SearchLimitPerSource = 12)
 {
     /// <summary>Validates that every bound is positive.</summary>

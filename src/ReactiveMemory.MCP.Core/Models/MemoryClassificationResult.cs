@@ -4,13 +4,13 @@
 namespace ReactiveMemory.MCP.Core.Models;
 
 /// <summary>Classification result for should-store decisions.</summary>
-/// <param name="Category">The Category value.</param>
-/// <param name="ShouldStore">The ShouldStore value.</param>
-/// <param name="Confidence">The Confidence value.</param>
-/// <param name="Reason">The Reason value.</param>
-/// <param name="CategoryKey">The CategoryKey value.</param>
-/// <param name="SuggestedSector">The SuggestedSector value.</param>
-/// <param name="SuggestedVault">The SuggestedVault value.</param>
+/// <param name = "Category">The Category value.</param>
+/// <param name = "ShouldStore">The ShouldStore value.</param>
+/// <param name = "Confidence">The Confidence value.</param>
+/// <param name = "Reason">The Reason value.</param>
+/// <param name = "CategoryKey">The CategoryKey value.</param>
+/// <param name = "SuggestedSector">The SuggestedSector value.</param>
+/// <param name = "SuggestedVault">The SuggestedVault value.</param>
 public sealed record MemoryClassificationResult(
     MemoryClassificationCategory Category,
     bool ShouldStore,

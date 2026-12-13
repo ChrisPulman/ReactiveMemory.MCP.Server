@@ -4,7 +4,7 @@
 namespace ReactiveMemory.MCP.Core.Mining;
 
 /// <summary>Reports a project catalog cancellation request.</summary>
-/// <param name="Success">The Success value.</param>
-/// <param name="JobId">The JobId value.</param>
-/// <param name="Error">The Error value.</param>
+/// <param name = "Success">The Success value.</param>
+/// <param name = "JobId">The JobId value.</param>
+/// <param name = "Error">The Error value.</param>
 public sealed record ProjectCatalogCancelResult(bool Success, Guid JobId, string? Error = null);

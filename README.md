@@ -9,7 +9,7 @@
 ReactiveMemory MCP Server gives AI assistants a persistent, queryable, locally-stored memory system backed by vector search, a temporal knowledge graph, and a vault-structured content store. 
 It is designed to be the durable external memory layer for agents, copilots, and AI workflows that need to remember, reason over, and navigate accumulated knowledge across sessions.
 
-It is implemented in C# on `net10.0` using `ModelContextProtocol` `1.3.0`.
+It runs on .NET 10 and uses the MCP C# SDK. The server tool requires the .NET 10 ASP.NET Core Runtime on the host. Install a .NET SDK for `dnx`.
 
 ## Quick Install
 
@@ -54,6 +54,37 @@ Minimal first prompt:
 Call reactivememory_status, then react to this prompt with reactivememory_react_to_prompt. Search for any prior memories about this repository before planning the work.
 ```
 
+## Share a memory core across computers
+
+Run one ReactiveMemory server on a LAN computer and point each MCP client at its Streamable HTTP endpoint. All connected agents can read and write the same drawers, relays, diaries, and knowledge graph across projects. Use a consistent sector per project and pass an agent name for prompt reactions, managed writes, and diaries.
+
+1. Choose a DNS name for the host, such as `memory.example.internal`. Configure a TLS certificate for that name that the clients trust, and allow inbound TCP traffic on the chosen port from your LAN.
+2. Generate a key from at least 32 random bytes and provision it securely on the host and each client. Everyone with the key has shared-core access, including the ability to update and delete memories. Use network mode for a single trusted group.
+3. Start the server on the host. This PowerShell example assumes `REACTIVEMEMORY_LAN_TOKEN` and `REACTIVEMEMORY_CERT_PASSWORD` were supplied by your secret store.
+
+   ```powershell
+   $env:ReactiveMemoryServer__ApiKey = $env:REACTIVEMEMORY_LAN_TOKEN
+   $env:AllowedHosts = 'memory.example.internal'
+   $env:ASPNETCORE_URLS = 'https://0.0.0.0:7443'
+   $env:ASPNETCORE_Kestrel__Certificates__Default__Path = 'C:\certificates\memory.pfx'
+   $env:ASPNETCORE_Kestrel__Certificates__Default__Password = $env:REACTIVEMEMORY_CERT_PASSWORD
+   dnx CP.ReactiveMemory.Mcp.Server@1.2.0 --yes -- --transport http
+   ```
+
+4. Set each client's MCP URL to `https://memory.example.internal:7443/mcp` and configure the key as an `Authorization: Bearer` header. For Codex, set `REACTIVEMEMORY_LAN_TOKEN` in the client environment and add this to `config.toml`.
+
+   ```toml
+   [mcp_servers.reactivememory]
+   url = "https://memory.example.internal:7443/mcp"
+   bearer_token_env_var = "REACTIVEMEMORY_LAN_TOKEN"
+   ```
+
+For a TLS reverse proxy on the same host, bind ReactiveMemory to `http://127.0.0.1:7443` and preserve the advertised hostname and `Authorization` header when forwarding `/mcp`. `AllowedHosts` accepts exact hostnames separated by semicolons. The server requires HTTPS for connections from other computers.
+
+By default, the host uses `~/.reactivememory` for storage. Point all agents, including those on the host computer, at the shared endpoint. Give a local stdio instance its own storage directories if it runs alongside the shared server. Set `ReactiveMemory__CorePath`, `ReactiveMemory__WalRootPath`, and `ReactiveMemory__HookStatePath` to select directories on the host's local disk. Keep each core under one running server, using its host disk as the source of truth.
+
+The HTTP endpoint exposes the shared memory tools. Run project cataloging, legacy index migration, and local hook maintenance through stdio on the machine that has the relevant files. To use the same directories for maintenance, stop the network server first. Stdio remains the default transport when starting the tool without a transport argument.
+
 ## What ReactiveMemory helps with
 
 Without persistent memory, every AI session starts from zero. ReactiveMemory solves this by giving agents a place to:
@@ -97,7 +128,7 @@ ReactiveMemory organises everything into a four-level hierarchy:
 | Hook/checkpoint state | JSON flat files | `~/.reactivememory/hook_state/` |
 | Write-ahead log | JSONL append-only file | `~/.reactivememory/wal/write_log.jsonl` |
 
-All storage is local and file-based — no external services or API keys are required.
+All storage is file-based and stays on the machine that runs the server. Stdio mode requires no credentials.
 
 ### Retention and performance design
 
@@ -106,8 +137,9 @@ ReactiveMemory is designed to keep a project memory core useful for the lifetime
 - **Compact writes:** `reactivememory_react_to_prompt` and `reactivememory_diary_write` should store concise summaries, decisions, facts, commands, paths, and outcomes rather than whole chats or terminal logs.
 - **Two retrieval layers:** `reactivememory_search_relays` searches compact routing hints first; `reactivememory_search` retrieves the full drawer content when the hint layer is not enough.
 - **Duplicate control:** exact normalized text matching is checked before vector candidates, and duplicate decisions require high lexical overlap to avoid storing repeated prompts or misclassifying unrelated memories.
+- **Prune scans:** normalized text and token counts are prepared once per drawer, and preference contradictions are checked against the earliest matching entry.
 - **Fast local stores:** JSON stores are loaded into memory once, indexed by drawer/vector ID, and flushed atomically on mutation instead of rereading the full file for every query.
-- **Efficient search:** vector queries scan the in-memory index and keep only the top results during the scan instead of sorting every candidate.
+- **Efficient search:** vector queries reuse document tokens and compatible embeddings across searches, score a stable snapshot outside the write lock, and keep only the top results during the scan.
 - **Stable local embeddings:** the default embedding provider uses deterministic token hashing with a wider vector space for repeatable local recall across sessions.
 - **Temporal truth:** changing facts should be invalidated and re-added in the knowledge graph, preserving what used to be true without bloating drawer memory.
 
@@ -674,6 +706,10 @@ Applies heuristic regex-based entity extraction to raw text to identify people, 
 ### EntityRegistry
 Provides a lookup layer for previously detected entities, allowing agents to resolve entity names to stored knowledge graph records.
 
+### Updating C# callers for 1.2.0
+
+Pass a `CreateTunnelRequest` when creating a tunnel and a `ContextPackBudget` when specifying recall limits through `ReactiveMemoryTools`. If you construct `ReactiveMemoryService` directly, pass its stores in `MemoryStores`. Calls to methods that now expose overloads may need explicit values for earlier arguments when using named arguments. MCP clients can continue using the same tool names and flat arguments.
+
 ---
 
 ## Solution layout
@@ -1093,6 +1129,8 @@ Embedding provider selection is explicit and fallback-safe:
 
 ## Build
 
+Use the .NET 11 SDK to build the solution and install the .NET 10 ASP.NET Core Runtime to run the server and tests.
+
 ```bash
 dotnet build src/ReactiveMemory.MCP.Server.slnx
 ```
@@ -1107,11 +1145,15 @@ From WSL using the Windows .NET SDK:
 
 ## Test
 
-Build first, then run the test project:
+Run the TUnit test project with Microsoft Testing Platform.
 
 ```bash
-dotnet test src/ReactiveMemory.MCP.Tests/ReactiveMemory.MCP.Tests.csproj
+dotnet test --project src/ReactiveMemory.MCP.Tests/ReactiveMemory.MCP.Tests.csproj
 ```
+
+## Release
+
+Run [BuildDeploy](.github/workflows/BuildDeploy.yml) from the commit you want to release. To release `1.2.0` after `1.1.2`, choose `minor` and `none`. The workflow builds, tests and packs both NuGet packages, verifies their Certum signatures, publishes them through NuGet Trusted Publishing, and creates the GitHub release from the built commit. Configure the `release` environment with `CERTUM_USER_ID`, `CERTUM_OTP_URI`, `CERTUM_CERT_FINGERPRINT`, and `NUGET_USER`, and register the workflow as the NuGet trusted publisher for both packages.
 
 ---
 
@@ -1119,7 +1161,7 @@ dotnet test src/ReactiveMemory.MCP.Tests/ReactiveMemory.MCP.Tests.csproj
 
 ### Requirements
 
-- .NET 10 SDK
+- .NET 10 ASP.NET Core Runtime and a .NET SDK for `dnx`
 - An MCP-capable client (VS Code, Visual Studio, Claude Desktop, or any MCP 1.x host)
 
 ### Manual configuration from source

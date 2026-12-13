@@ -4,8 +4,8 @@
 namespace ReactiveMemory.MCP.Core.Models;
 
 /// <summary>Drawer update result.</summary>
-/// <param name="Success">True when the update succeeded.</param>
-/// <param name="DrawerId">Updated drawer identifier.</param>
-/// <param name="Drawer">The updated drawer if successful.</param>
-/// <param name="Error">Optional error message.</param>
+/// <param name = "Success">True when the update succeeded.</param>
+/// <param name = "DrawerId">Updated drawer identifier.</param>
+/// <param name = "Drawer">The updated drawer if successful.</param>
+/// <param name = "Error">Optional error message.</param>
 public sealed record UpdateDrawerResult(bool Success, string DrawerId, DrawerRecord? Drawer, string? Error = null);

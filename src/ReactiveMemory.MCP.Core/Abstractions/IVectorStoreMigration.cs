@@ -8,9 +8,11 @@ namespace ReactiveMemory.MCP.Core.Abstractions;
 /// <summary>Optional capability for efficiently inspecting and upgrading persisted vector records.</summary>
 public interface IVectorStoreMigration
 {
-    /// <summary>Compares persisted records with the expected source-of-truth records and optionally upgrades them atomically.</summary>
-    /// <param name="expectedRecords">Records derived from the current drawer store.</param>
-    /// <param name="apply">Whether detected upgrades should be persisted.</param>
+    /// <summary>
+    /// Compares persisted records with the expected source-of-truth records and optionally upgrades them atomically.
+    /// </summary>
+    /// <param name = "expectedRecords">Records derived from the current drawer store.</param>
+    /// <param name = "apply">Whether detected upgrades should be persisted.</param>
     /// <returns>A summary of detected and applied changes.</returns>
     Task<VectorStoreMigrationSummary> MigrateAsync(IReadOnlyList<VectorRecord> expectedRecords, bool apply);
 }

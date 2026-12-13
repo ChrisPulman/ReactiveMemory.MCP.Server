@@ -13,17 +13,28 @@ public interface ILocalModelRuntime
     LocalModelStatusResult GetStatus();
 
     /// <summary>
-    /// Attempts to create a configured local embedding provider. Implementations must avoid cloud/network access unless explicitly configured elsewhere.
+    /// Attempts to create a configured local embedding provider. Implementations must avoid cloud/network access
+    /// unless explicitly configured elsewhere.
     /// </summary>
     /// <returns>Local embedding provider resolution.</returns>
     LocalEmbeddingProviderResolution TryCreateEmbeddingProvider();
 
+    /// <summary>Runs try generate text with the default options.</summary>
+    /// <param name="prompt">The prompt value.</param>
+    /// <returns>The operation result.</returns>
+    Task<LocalTextGenerationResult> TryGenerateTextAsync(string prompt) => TryGenerateTextAsync(prompt, default);
+
     /// <summary>
-    /// Attempts local/offline text generation for cognitive memory summarisation. Implementations must not use cloud/network access unless explicitly configured.
+    /// Attempts local/offline text generation for cognitive memory summarisation. Implementations must not use
+    /// cloud/network access unless explicitly configured.
     /// </summary>
-    /// <param name="prompt">Prompt to run against the local model.</param>
-    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <param name = "prompt">Prompt to run against the local model.</param>
+    /// <param name = "cancellationToken">Cancellation token.</param>
     /// <returns>A generation result, or an unavailable result when no local generator is linked.</returns>
-    Task<LocalTextGenerationResult> TryGenerateTextAsync(string prompt, CancellationToken cancellationToken = default)
-        => Task.FromResult(LocalTextGenerationResult.Unavailable("No local text generation runtime is linked; deterministic summarisation fallback remains active."));
+    Task<LocalTextGenerationResult> TryGenerateTextAsync(
+        string prompt,
+        CancellationToken cancellationToken) =>
+            Task.FromResult(LocalTextGenerationResult.Unavailable(
+                "No local text generation runtime is linked; deterministic summarisation " +
+                "fallback remains active."));
 }

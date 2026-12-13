@@ -13,8 +13,13 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="Microsoft.Extensions.Hosting" />
     <PackageReference Include="ModelContextProtocol" />
+    <PackageReference Include="ModelContextProtocol.AspNetCore" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <InternalsVisibleTo Include="ReactiveMemory.MCP.Tests" />
   </ItemGroup>
 
   <ItemGroup>
@@ -28,4 +33,14 @@
     <None Include="..\..\skills\reactive-memory\SKILL.md" Pack="true" PackagePath="skills\reactive-memory\" Link="skills\reactive-memory\SKILL.md" />
     <None Include="..\..\.mcp\server.json" Pack="true" PackagePath=".mcp\server.json" Link=".mcp\server.json" />
   </ItemGroup>
+
+  <!-- A newer package may contain assemblies with older timestamps than the previous publish. -->
+  <Target Name="RefreshPublishedToolDependencies" AfterTargets="ComputeFilesToPublish">
+    <ItemGroup>
+      <ResolvedFileToPublish Update="@(_ResolvedCopyLocalPublishAssets)"
+                             Condition="'%(ResolvedFileToPublish.CopyToPublishDirectory)' == 'PreserveNewest'">
+        <CopyToPublishDirectory>IfDifferent</CopyToPublishDirectory>
+      </ResolvedFileToPublish>
+    </ItemGroup>
+  </Target>
 </Project>

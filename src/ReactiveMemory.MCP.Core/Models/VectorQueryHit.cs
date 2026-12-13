@@ -4,8 +4,12 @@
 namespace ReactiveMemory.MCP.Core.Models;
 
 /// <summary>Vector search hit.</summary>
-/// <param name="Id">The Id value.</param>
-/// <param name="Content">The Content value.</param>
-/// <param name="Metadata">The Metadata value.</param>
-/// <param name="Similarity">The Similarity value.</param>
-public sealed record VectorQueryHit(string Id, string Content, IReadOnlyDictionary<string, string?> Metadata, double Similarity);
+/// <param name = "Id">The Id value.</param>
+/// <param name = "Content">The Content value.</param>
+/// <param name = "Metadata">The Metadata value.</param>
+/// <param name = "Similarity">The Similarity value.</param>
+public sealed record VectorQueryHit(
+    string Id,
+    string Content,
+    IReadOnlyDictionary<string, string?> Metadata,
+    double Similarity);

@@ -4,10 +4,16 @@
 namespace ReactiveMemory.MCP.Core.Models;
 
 /// <summary>Drawer list page result.</summary>
-/// <param name="Drawers">The paged drawer list.</param>
-/// <param name="Total">Total matching drawers before paging.</param>
-/// <param name="Limit">Applied page size.</param>
-/// <param name="Offset">Applied page offset.</param>
-/// <param name="Sector">Optional sector filter.</param>
-/// <param name="Vault">Optional vault filter.</param>
-public sealed record DrawerListResult(IReadOnlyList<DrawerRecord> Drawers, int Total, int Limit, int Offset, string? Sector, string? Vault);
+/// <param name = "Drawers">The paged drawer list.</param>
+/// <param name = "Total">Total matching drawers before paging.</param>
+/// <param name = "Limit">Applied page size.</param>
+/// <param name = "Offset">Applied page offset.</param>
+/// <param name = "Sector">Optional sector filter.</param>
+/// <param name = "Vault">Optional vault filter.</param>
+public sealed record DrawerListResult(
+    IReadOnlyList<DrawerRecord> Drawers,
+    int Total,
+    int Limit,
+    int Offset,
+    string? Sector,
+    string? Vault);

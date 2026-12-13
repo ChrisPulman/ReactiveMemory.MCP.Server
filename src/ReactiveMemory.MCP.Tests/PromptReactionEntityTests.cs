@@ -17,7 +17,7 @@ public class PromptReactionEntityTests
     public async Task React_To_Prompt_Learns_Entities_And_Exposes_Registry_Tools()
     {
         var harness = await TestHarness.CreateAsync();
-        var prompt = "Alice said Alice met Alice. Atlas build Atlas deploy Atlas release Atlas version.";
+        const string prompt = "Alice said Alice met Alice. Atlas build Atlas deploy Atlas release Atlas version.";
 
         var reaction = await ReactiveMemoryTools.ReactToPromptAsync(harness.Service, prompt, "agent-test");
         var alice = await ReactiveMemoryTools.EntityLookupAsync(harness.Service, "Alice");

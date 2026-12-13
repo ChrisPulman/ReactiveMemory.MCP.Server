@@ -1,11 +1,13 @@
 // Copyright (c) 2022-2026 Chris Pulman. All rights reserved.
 // Chris Pulman licenses this file to you under the MIT license.
 // See the LICENSE file in the project root for full license information.
+using System.Runtime.InteropServices;
 using ReactiveMemory.MCP.Core.Models;
 
 namespace ReactiveMemory.MCP.Core.Services;
 
 /// <summary>Composes relay and semantic recall into one compact, strictly bounded context response.</summary>
+[System.Diagnostics.DebuggerDisplay("{DebuggerDisplay,nq}")]
 public sealed class ContextPackService
 {
     /// <summary>Number of optional filters reported with a context pack.</summary>
@@ -30,7 +32,67 @@ public sealed class ContextPackService
         _semanticSearch = semanticSearch;
     }
 
-    /// <summary>Searches both recall sources concurrently, deduplicates drawers, and applies hard response budgets.</summary>
+    /// <summary>Gets the debugger display text.</summary>
+    [System.Diagnostics.DebuggerBrowsable(System.Diagnostics.DebuggerBrowsableState.Never)]
+    private string DebuggerDisplay
+    {
+        get
+        {
+            return GetType().Name;
+        }
+    }
+
+    /// <summary>Runs create with the default options.</summary>
+    /// <param name="query">The query value.</param>
+    /// <param name="budget">The budget value.</param>
+    /// <returns>The operation result.</returns>
+    public Task<ContextPackResult> CreateAsync(
+        string query,
+        ContextPackBudget budget) =>
+        CreateAsync(
+        query,
+        budget,
+        null,
+        null,
+        default);
+
+    /// <summary>Runs create with the default options.</summary>
+    /// <param name="query">The query value.</param>
+    /// <param name="budget">The budget value.</param>
+    /// <param name="sector">The sector value.</param>
+    /// <returns>The operation result.</returns>
+    public Task<ContextPackResult> CreateAsync(
+        string query,
+        ContextPackBudget budget,
+        string? sector) =>
+        CreateAsync(
+        query,
+        budget,
+        sector,
+        null,
+        default);
+
+    /// <summary>Runs create with the default options.</summary>
+    /// <param name="query">The query value.</param>
+    /// <param name="budget">The budget value.</param>
+    /// <param name="sector">The sector value.</param>
+    /// <param name="vault">The vault value.</param>
+    /// <returns>The operation result.</returns>
+    public Task<ContextPackResult> CreateAsync(
+        string query,
+        ContextPackBudget budget,
+        string? sector,
+        string? vault) =>
+        CreateAsync(
+        query,
+        budget,
+        sector,
+        vault,
+        default);
+
+    /// <summary>
+    /// Searches both recall sources concurrently, deduplicates drawers, and applies hard response budgets.
+    /// </summary>
     /// <param name="query">Text used to recall relevant context.</param>
     /// <param name="budget">Hard response bounds.</param>
     /// <param name="sector">Optional sector filter.</param>
@@ -40,9 +102,9 @@ public sealed class ContextPackService
     public async Task<ContextPackResult> CreateAsync(
         string query,
         ContextPackBudget budget,
-        string? sector = null,
-        string? vault = null,
-        CancellationToken cancellationToken = default)
+        string? sector,
+        string? vault,
+        CancellationToken cancellationToken)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(query);
         ArgumentNullException.ThrowIfNull(budget);
@@ -62,13 +124,13 @@ public sealed class ContextPackService
             ["vault"] = vault,
         };
 
-        return new ContextPackResult(query, filters, items, characterCount, candidates.Count, truncated);
+        return new(query, filters, items, characterCount, candidates.Count, truncated);
     }
 
     /// <summary>Documents the Merge member.</summary>
-    /// <returns>The operation result.</returns>
     /// <param name="relayHits">The relayHits value.</param>
     /// <param name="semanticHits">The semanticHits value.</param>
+    /// <returns>The operation result.</returns>
     private static List<Candidate> Merge(IReadOnlyList<SearchHit> relayHits, IReadOnlyList<SearchHit> semanticHits)
     {
         var candidates = new Dictionary<string, Candidate>(StringComparer.Ordinal);
@@ -81,7 +143,10 @@ public sealed class ContextPackService
     /// <param name="candidates">The candidates value.</param>
     /// <param name="hits">The hits value.</param>
     /// <param name="isSemantic">The isSemantic value.</param>
-    private static void AddHits(Dictionary<string, Candidate> candidates, IReadOnlyList<SearchHit> hits, bool isSemantic)
+    private static void AddHits(
+        Dictionary<string, Candidate> candidates,
+        IReadOnlyList<SearchHit> hits,
+        bool isSemantic)
     {
         for (var index = 0; index < hits.Count; index++)
         {
@@ -91,19 +156,15 @@ public sealed class ContextPackService
                 continue;
             }
 
-            if (!candidates.TryGetValue(hit.DrawerId, out var candidate))
-            {
-                candidate = new(hit);
-                candidates.Add(hit.DrawerId, candidate);
-            }
-
+            ref var candidate = ref CollectionsMarshal.GetValueRefOrAddDefault(candidates, hit.DrawerId, out _);
+            candidate ??= new(hit);
             candidate.Add(hit, isSemantic);
         }
     }
 
     /// <summary>Documents the OrderForProjectDiversity member.</summary>
-    /// <returns>The operation result.</returns>
     /// <param name="candidates">The candidates value.</param>
+    /// <returns>The operation result.</returns>
     private static List<Candidate> OrderForProjectDiversity(List<Candidate> candidates)
     {
         candidates.Sort(CandidateComparer.Instance);
@@ -134,11 +195,11 @@ public sealed class ContextPackService
     }
 
     /// <summary>Documents the ApplyBudget member.</summary>
-    /// <returns>The operation result.</returns>
     /// <param name="candidates">The candidates value.</param>
     /// <param name="budget">The budget value.</param>
     /// <param name="characterCount">The characterCount value.</param>
     /// <param name="truncated">The truncated value.</param>
+    /// <returns>The operation result.</returns>
     private static List<ContextPackItem> ApplyBudget(
         List<Candidate> candidates,
         ContextPackBudget budget,
@@ -230,8 +291,8 @@ public sealed class ContextPackService
         }
 
         /// <summary>Documents the ToItem member.</summary>
-        /// <returns>The operation result.</returns>
         /// <param name="text">The text value.</param>
+        /// <returns>The operation result.</returns>
         public ContextPackItem ToItem(string text) => new(
             DrawerId,
             text,
@@ -250,9 +311,9 @@ public sealed class ContextPackService
         public static CandidateComparer Instance { get; } = new();
 
         /// <summary>Documents the Compare member.</summary>
-        /// <returns>The operation result.</returns>
         /// <param name="x">The x value.</param>
         /// <param name="y">The y value.</param>
+        /// <returns>The operation result.</returns>
         public int Compare(Candidate? x, Candidate? y)
         {
             if (ReferenceEquals(x, y))
@@ -273,7 +334,7 @@ public sealed class ContextPackService
             var similarity = y.Similarity.CompareTo(x.Similarity);
             return similarity != 0
                 ? similarity
-                : string.Compare(x.DrawerId, y.DrawerId, StringComparison.Ordinal);
+                : string.CompareOrdinal(x.DrawerId, y.DrawerId);
         }
     }
 }

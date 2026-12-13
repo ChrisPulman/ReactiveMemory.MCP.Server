@@ -4,6 +4,6 @@
 namespace ReactiveMemory.MCP.Core.Models;
 
 /// <summary>Relevant memory query result.</summary>
-/// <param name="Query">The Query value.</param>
-/// <param name="Results">The Results value.</param>
+/// <param name = "Query">The Query value.</param>
+/// <param name = "Results">The Results value.</param>
 public sealed record RelevantMemoryResult(string Query, IReadOnlyList<RelevantMemoryHit> Results);

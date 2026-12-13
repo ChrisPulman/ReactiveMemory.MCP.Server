@@ -25,10 +25,15 @@ public sealed class ProjectCatalogService : BackgroundService
 
     /// <summary>Initializes a new instance of the <see cref="ProjectCatalogService"/> class.</summary>
     /// <param name="service">The memory service receiving mined chunks.</param>
-    /// <param name="options">Optional catalog settings.</param>
-    public ProjectCatalogService(
-        ReactiveMemoryService service,
-        ProjectCatalogOptions? options = null)
+    public ProjectCatalogService(ReactiveMemoryService service)
+        : this(service, null)
+    {
+    }
+
+    /// <summary>Initializes a new instance of the <see cref = "ProjectCatalogService"/> class.</summary>
+    /// <param name = "service">The memory service receiving mined chunks.</param>
+    /// <param name = "options">Optional catalog settings.</param>
+    public ProjectCatalogService(ReactiveMemoryService service, ProjectCatalogOptions? options)
     {
         ArgumentNullException.ThrowIfNull(service);
         _options = options ?? new ProjectCatalogOptions();
@@ -50,7 +55,7 @@ public sealed class ProjectCatalogService : BackgroundService
     }
 
     /// <summary>Attempts to enqueue a catalog job without waiting for queue capacity.</summary>
-    /// <param name="request">The project catalog request.</param>
+    /// <param name = "request">The project catalog request.</param>
     /// <returns>The enqueue result.</returns>
     public ProjectCatalogEnqueueResult TryEnqueue(ProjectCatalogRequest request)
     {
@@ -78,16 +83,18 @@ public sealed class ProjectCatalogService : BackgroundService
         }
 
         _jobs[jobId] = item;
-        return new ProjectCatalogEnqueueResult { Accepted = true, JobId = jobId };
+        return new ProjectCatalogEnqueueResult
+        {
+            Accepted = true,
+            JobId = jobId
+        };
     }
 
     /// <summary>Gets the latest snapshot for a catalog job.</summary>
-    /// <param name="jobId">The job identifier.</param>
-    /// <param name="job">The latest snapshot when found.</param>
+    /// <param name = "jobId">The job identifier.</param>
+    /// <param name = "job">The latest snapshot when found.</param>
     /// <returns><see langword="true"/> when the job exists.</returns>
-    public bool TryGetJob(
-        Guid jobId,
-        out ProjectCatalogJob? job)
+    public bool TryGetJob(Guid jobId, out ProjectCatalogJob? job)
     {
         if (_jobs.TryGetValue(jobId, out var item))
         {
@@ -100,7 +107,7 @@ public sealed class ProjectCatalogService : BackgroundService
     }
 
     /// <summary>Requests cancellation of a queued or running job.</summary>
-    /// <param name="jobId">The job identifier.</param>
+    /// <param name = "jobId">The job identifier.</param>
     /// <returns><see langword="true"/> when cancellation was requested.</returns>
     public bool Cancel(Guid jobId) => _jobs.TryGetValue(jobId, out var item) && item.TryCancel();
 
@@ -108,7 +115,7 @@ public sealed class ProjectCatalogService : BackgroundService
     public override void Dispose()
     {
         _ = _queue.Writer.TryComplete();
-        foreach (var item in _jobs.Values)
+        foreach (var (_, item) in _jobs)
         {
             item.Dispose();
         }
@@ -120,7 +127,7 @@ public sealed class ProjectCatalogService : BackgroundService
     /// <summary>Executes the ExecuteAsync operation.</summary>
     /// <inheritdoc/>
     /// <returns>The operation result.</returns>
-    /// <param name="stoppingToken">The stoppingToken value.</param>
+    /// <param name = "stoppingToken">The stoppingToken value.</param>
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         await foreach (var item in _queue.Reader.ReadAllAsync(stoppingToken))
@@ -130,7 +137,7 @@ public sealed class ProjectCatalogService : BackgroundService
     }
 
     /// <summary>Resolves the effective sector and vault configuration for a job.</summary>
-    /// <param name="request">The catalog request.</param>
+    /// <param name = "request">The catalog request.</param>
     /// <returns>The effective sector and vault definitions.</returns>
     private static (string Sector, IReadOnlyList<VaultDefinition> Vaults) ResolveCatalog(ProjectCatalogRequest request)
     {
@@ -144,21 +151,22 @@ public sealed class ProjectCatalogService : BackgroundService
     }
 
     /// <summary>Resolves whether a cancelled catalog job timed out or was explicitly cancelled.</summary>
-    /// <param name="timeout">The timeout source.</param>
-    /// <param name="item">The catalog work item.</param>
+    /// <param name = "timeout">The timeout source.</param>
+    /// <param name = "item">The catalog work item.</param>
     /// <returns>The terminal cancellation state.</returns>
-    private static ProjectCatalogJobState ResolveCancellationState(CancellationTokenSource timeout, CatalogWorkItem item)
-        => timeout.IsCancellationRequested && !item.CancellationToken.IsCancellationRequested
-            ? ProjectCatalogJobState.TimedOut
-            : ProjectCatalogJobState.Cancelled;
+    private static ProjectCatalogJobState ResolveCancellationState(
+        CancellationTokenSource timeout,
+        CatalogWorkItem item) =>
+            timeout.IsCancellationRequested &&
+            !item.CancellationToken.IsCancellationRequested
+                ? ProjectCatalogJobState.TimedOut
+                : ProjectCatalogJobState.Cancelled;
 
     /// <summary>Documents the ProcessAsync member.</summary>
     /// <returns>The operation result.</returns>
-    /// <param name="item">The item value.</param>
-    /// <param name="stoppingToken">The stoppingToken value.</param>
-    private async Task ProcessAsync(
-        CatalogWorkItem item,
-        CancellationToken stoppingToken)
+    /// <param name = "item">The item value.</param>
+    /// <param name = "stoppingToken">The stoppingToken value.</param>
+    private async Task ProcessAsync(CatalogWorkItem item, CancellationToken stoppingToken)
     {
         if (!item.TryStart())
         {
@@ -166,11 +174,16 @@ public sealed class ProjectCatalogService : BackgroundService
         }
 
         using var timeout = new CancellationTokenSource(item.Timeout);
-        using var linked = CancellationTokenSource.CreateLinkedTokenSource(stoppingToken, timeout.Token, item.CancellationToken);
+        using var linked =
+            CancellationTokenSource.CreateLinkedTokenSource(
+            stoppingToken,
+            timeout.Token,
+            item.CancellationToken);
         try
         {
             var (sector, vaults) = ResolveCatalog(item.Request);
-            var count = await _miner.MineAsync(
+            var count =
+                await _miner.MineAsync(
                 item.Request.ProjectRoot,
                 sector,
                 vaults,
@@ -199,11 +212,13 @@ public sealed class ProjectCatalogService : BackgroundService
             return;
         }
 
-        var completed = _jobs
-            .Where(static pair => pair.Value.Snapshot.CompletedAtUtc is not null)
-            .OrderBy(static pair => pair.Value.Snapshot.CompletedAtUtc)
-            .Take(removeCount)
-            .ToList();
+        var completed =
+            _jobs.Where(static pair =>
+                pair.Value.Snapshot.CompletedAtUtc is not null)
+                .OrderBy(static pair =>
+                pair.Value.Snapshot.CompletedAtUtc)
+                .Take(removeCount)
+                .ToList();
         foreach (var pair in completed)
         {
             if (_jobs.TryRemove(pair.Key, out var removed))
@@ -220,21 +235,17 @@ public sealed class ProjectCatalogService : BackgroundService
         private readonly CancellationTokenSource _cancellation = new();
 
         /// <summary>Documents the _gate member.</summary>
-        private readonly object _gate = new();
+        private readonly Lock _gate = new();
 
         /// <summary>Documents the _snapshot member.</summary>
         private ProjectCatalogJob _snapshot;
 
-        /// <summary>Initializes a new instance of the <see cref="CatalogWorkItem"/> class.</summary>
-        /// <param name="jobId">The jobId value.</param>
-        /// <param name="request">The request value.</param>
-        /// <param name="timeout">The timeout value.</param>
-        /// <param name="maxFileSizeBytes">The maxFileSizeBytes value.</param>
-        public CatalogWorkItem(
-            Guid jobId,
-            ProjectCatalogRequest request,
-            TimeSpan timeout,
-            long maxFileSizeBytes)
+        /// <summary>Initializes a new instance of the <see cref = "CatalogWorkItem"/> class.</summary>
+        /// <param name = "jobId">The jobId value.</param>
+        /// <param name = "request">The request value.</param>
+        /// <param name = "timeout">The timeout value.</param>
+        /// <param name = "maxFileSizeBytes">The maxFileSizeBytes value.</param>
+        public CatalogWorkItem(Guid jobId, ProjectCatalogRequest request, TimeSpan timeout, long maxFileSizeBytes)
         {
             Request = request;
             Timeout = timeout;
@@ -289,7 +300,10 @@ public sealed class ProjectCatalogService : BackgroundService
                     return false;
                 }
 
-                _snapshot = _snapshot with { State = ProjectCatalogJobState.Running };
+                _snapshot = _snapshot with
+                {
+                    State = ProjectCatalogJobState.Running
+                };
                 return true;
             }
         }
@@ -300,7 +314,10 @@ public sealed class ProjectCatalogService : BackgroundService
         {
             lock (_gate)
             {
-                if (_snapshot.State is ProjectCatalogJobState.Completed or ProjectCatalogJobState.Cancelled or ProjectCatalogJobState.TimedOut or ProjectCatalogJobState.Failed)
+                if (_snapshot.State is ProjectCatalogJobState.Completed
+                    or ProjectCatalogJobState.Cancelled
+                    or ProjectCatalogJobState.TimedOut
+                    or ProjectCatalogJobState.Failed)
                 {
                     return false;
                 }
@@ -310,14 +327,16 @@ public sealed class ProjectCatalogService : BackgroundService
             }
         }
 
-        /// <summary>Documents the Complete member.</summary>
+        /// <summary>Runs complete with the default options.</summary>
         /// <param name="state">The state value.</param>
         /// <param name="count">The count value.</param>
-        /// <param name="error">The error value.</param>
-        public void Complete(
-            ProjectCatalogJobState state,
-            int count,
-            string? error = null)
+        public void Complete(ProjectCatalogJobState state, int count) => Complete(state, count, null);
+
+        /// <summary>Documents the Complete member.</summary>
+        /// <param name = "state">The state value.</param>
+        /// <param name = "count">The count value.</param>
+        /// <param name = "error">The error value.</param>
+        public void Complete(ProjectCatalogJobState state, int count, string? error)
         {
             lock (_gate)
             {

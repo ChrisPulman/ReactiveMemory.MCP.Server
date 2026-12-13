@@ -15,8 +15,10 @@ public static class JsonOutput
     };
 
     /// <summary>Serializes the specified value to a JSON string.</summary>
-    /// <remarks>The serialization uses predefined options for formatting and behavior. If the value contains
-    /// circular references or unsupported types, serialization may fail.</remarks>
+    /// <remarks>
+    /// The serialization uses predefined options for formatting and behavior. If the value contains circular
+    /// references or unsupported types, serialization may fail.
+    /// </remarks>
     /// <typeparam name="T">The type of the value to serialize.</typeparam>
     /// <param name="value">The value to convert to a JSON string. Can be any serializable type.</param>
     /// <returns>A JSON string representation of the specified value.</returns>

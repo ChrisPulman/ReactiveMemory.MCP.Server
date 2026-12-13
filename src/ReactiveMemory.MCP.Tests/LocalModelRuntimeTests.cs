@@ -12,6 +12,12 @@ namespace ReactiveMemory.MCP.Tests;
 /// <summary>Provides LocalModelRuntimeTests behavior.</summary>
 public class LocalModelRuntimeTests
 {
+    /// <summary>Shared fixture value for model.onnx.</summary>
+    private const string ModelOnnx = "model.onnx";
+
+    /// <summary>Shared fixture value for tokenizer.json.</summary>
+    private const string TokenizerJson = "tokenizer.json";
+
     /// <summary>Expected embedding dimensionality for the local model fixtures.</summary>
     private const int ExpectedEmbeddingDimensions = 384;
 
@@ -35,7 +41,9 @@ public class LocalModelRuntimeTests
         await Assert.That(options.LocalModel.ModelDirectory).Contains(Path.Combine(".reactivememory", "models"));
     }
 
-    /// <summary>Executes the Status_Reports_Disabled_Local_Model_Runtime_Without_Requiring_Onnx_Or_Model_Files operation.</summary>
+    /// <summary>
+    /// Executes the Status_Reports_Disabled_Local_Model_Runtime_Without_Requiring_Onnx_Or_Model_Files operation.
+    /// </summary>
     /// <returns>The operation result.</returns>
     [Test]
     public async Task Status_Reports_Disabled_Local_Model_Runtime_Without_Requiring_Onnx_Or_Model_Files()
@@ -59,13 +67,22 @@ public class LocalModelRuntimeTests
     [Test]
     public async Task Status_Reports_Configured_Model_Paths_And_Missing_Model_Fallback()
     {
-        var harness = await TestHarness.CreateAsync(options =>
+        const string AllMiniLML6V2 = "all-MiniLM-L6-v2";
+
+        var harness = await TestHarness.CreateAsync(static options =>
         {
             options.LocalModel.Enabled = true;
             options.LocalModel.EmbeddingProvider = "Onnx";
             options.LocalModel.ModelDirectory = Path.Combine(options.CorePath, "models");
-            options.LocalModel.EmbeddingModelPath = Path.Combine(options.LocalModel.ModelDirectory, "all-MiniLM-L6-v2", "onnx", "model.onnx");
-            options.LocalModel.TokenizerPath = Path.Combine(options.LocalModel.ModelDirectory, "all-MiniLM-L6-v2", "tokenizer.json");
+            options.LocalModel.EmbeddingModelPath = Path.Combine(
+                options.LocalModel.ModelDirectory,
+                AllMiniLML6V2,
+                "onnx",
+                ModelOnnx);
+            options.LocalModel.TokenizerPath = Path.Combine(
+                options.LocalModel.ModelDirectory,
+                AllMiniLML6V2,
+                TokenizerJson);
             options.LocalModel.ProviderPreference = ["DirectML", "CPU"];
             options.LocalModel.ExpectedEmbeddingDimensions = ExpectedEmbeddingDimensions;
         });
@@ -77,8 +94,15 @@ public class LocalModelRuntimeTests
         await Assert.That(status.LocalModel.ActiveEmbeddingProvider).IsEqualTo("Hash");
         await Assert.That(status.LocalModel.RequestedEmbeddingProvider).IsEqualTo("Onnx");
         await Assert.That(status.LocalModel.CpuFallbackActive).IsTrue();
-        await Assert.That(status.LocalModel.ModelPath).IsEqualTo(Path.Combine(harness.Service.Options.LocalModel.ModelDirectory, "all-MiniLM-L6-v2", "onnx", "model.onnx"));
-        await Assert.That(status.LocalModel.TokenizerPath).IsEqualTo(Path.Combine(harness.Service.Options.LocalModel.ModelDirectory, "all-MiniLM-L6-v2", "tokenizer.json"));
+        await Assert.That(status.LocalModel.ModelPath).IsEqualTo(Path.Combine(
+            harness.Service.Options.LocalModel.ModelDirectory,
+            AllMiniLML6V2,
+            "onnx",
+            ModelOnnx));
+        await Assert.That(status.LocalModel.TokenizerPath).IsEqualTo(Path.Combine(
+            harness.Service.Options.LocalModel.ModelDirectory,
+            AllMiniLML6V2,
+            TokenizerJson));
         await Assert.That(status.LocalModel.ModelFilePresent).IsFalse();
         await Assert.That(status.LocalModel.TokenizerFilePresent).IsFalse();
         await Assert.That(status.LocalModel.ExpectedEmbeddingDimensions).IsEqualTo(ExpectedEmbeddingDimensions);
@@ -88,14 +112,17 @@ public class LocalModelRuntimeTests
         await Assert.That(status.LocalModel.Messages.Count).IsGreaterThanOrEqualTo(1);
     }
 
-    /// <summary>Executes the Status_Does_Not_Report_Ready_When_Files_And_Provider_Exist_But_No_Embedding_Runtime_Is_Linked operation.</summary>
+    /// <summary>
+    /// Executes the Status_Does_Not_Report_Ready_When_Files_And_Provider_Exist_But_No_Embedding_Runtime_Is_Linked
+    /// operation.
+    /// </summary>
     /// <returns>The operation result.</returns>
     [Test]
     public async Task Status_Does_Not_Report_Ready_When_Files_And_Provider_Exist_But_No_Embedding_Runtime_Is_Linked()
     {
         var root = Path.Combine(Path.GetTempPath(), "reactive-memory-local-status", Guid.NewGuid().ToString("N"));
-        var modelPath = Path.Combine(root, "model.onnx");
-        var tokenizerPath = Path.Combine(root, "tokenizer.json");
+        var modelPath = Path.Combine(root, ModelOnnx);
+        var tokenizerPath = Path.Combine(root, TokenizerJson);
         _ = Directory.CreateDirectory(root);
         await File.WriteAllTextAsync(modelPath, "fake model");
         await File.WriteAllTextAsync(tokenizerPath, "{}");
@@ -106,14 +133,18 @@ public class LocalModelRuntimeTests
         options.LocalModel.TokenizerPath = tokenizerPath;
         options.LocalModel.ProviderPreference = ["CPU"];
         options.LocalModel.ExpectedEmbeddingDimensions = ExpectedEmbeddingDimensions;
-        var runtime = new LocalModelRuntimeStatusProvider(options, new StaticProviderProbe(["CPUExecutionProvider"]));
+        var runtime = new LocalModelRuntimeStatusProvider(
+            options,
+            new StaticProviderProbe(["CPUExecutionProvider"]));
 
         var status = runtime.GetStatus();
 
         await Assert.That(status.Ready).IsFalse();
         await Assert.That(status.ActiveEmbeddingProvider).IsEqualTo("Hash");
         await Assert.That(status.CpuFallbackActive).IsTrue();
-        await Assert.That(status.Messages).Contains("No local embedding provider runtime is linked; deterministic hash fallback remains active.");
+        await Assert.That(status.Messages)
+            .Contains("No local embedding provider runtime is linked; deterministic hash fallback " +
+            "remains active.");
     }
 
     /// <summary>Provides StaticProviderProbe behavior.</summary>

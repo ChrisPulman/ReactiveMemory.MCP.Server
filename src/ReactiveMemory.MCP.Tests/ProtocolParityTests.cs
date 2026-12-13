@@ -9,6 +9,18 @@ namespace ReactiveMemory.MCP.Tests;
 /// <summary>Provides ProtocolParityTests behavior.</summary>
 public class ProtocolParityTests
 {
+    /// <summary>Shared fixture value for method.</summary>
+    private const string Method = "method";
+
+    /// <summary>Shared fixture value for initialize.</summary>
+    private const string Initialize = "initialize";
+
+    /// <summary>Shared fixture value for params.</summary>
+    private const string Params = "params";
+
+    /// <summary>Shared fixture value for result.</summary>
+    private const string Result = "result";
+
     /// <summary>Request identifier reused by protocol-list fixtures.</summary>
     private const int ListRequestId = 2;
 
@@ -22,35 +34,37 @@ public class ProtocolParityTests
     {
         var response = ProtocolAdapter.HandleRequest(new Dictionary<string, object?>
         {
-            ["method"] = "initialize",
+            [Method] = Initialize,
             ["id"] = 1,
-            ["params"] = new Dictionary<string, object?> { ["protocolVersion"] = "2026-04-09" },
+            [Params] = new Dictionary<string, object?> { ["protocolVersion"] = "2026-04-09" },
         });
 
         await Assert.That(response).IsNotNull();
-        await Assert.That(response!["result"]!.ToString()).Contains("2026-04-09");
+        await Assert.That(response![Result]!.ToString()).Contains("2026-04-09");
     }
 
-    /// <summary>Executes the Initialize_Falls_Back_To_Latest_When_Unsupported_And_Oldest_When_Missing operation.</summary>
+    /// <summary>
+    /// Executes the Initialize_Falls_Back_To_Latest_When_Unsupported_And_Oldest_When_Missing operation.
+    /// </summary>
     /// <returns>The operation result.</returns>
     [Test]
     public async Task Initialize_Falls_Back_To_Latest_When_Unsupported_And_Oldest_When_Missing()
     {
         var unsupported = ProtocolAdapter.HandleRequest(new Dictionary<string, object?>
         {
-            ["method"] = "initialize",
+            [Method] = Initialize,
             ["id"] = 1,
-            ["params"] = new Dictionary<string, object?> { ["protocolVersion"] = "9999-12-31" },
+            [Params] = new Dictionary<string, object?> { ["protocolVersion"] = "9999-12-31" },
         });
         var missing = ProtocolAdapter.HandleRequest(new Dictionary<string, object?>
         {
-            ["method"] = "initialize",
+            [Method] = Initialize,
             ["id"] = ListRequestId,
-            ["params"] = new Dictionary<string, object?>(),
+            [Params] = new Dictionary<string, object?>(),
         });
 
-        await Assert.That(unsupported!["result"]!.ToString()).Contains(ProtocolConstants.SupportedProtocolVersions[0]);
-        await Assert.That(missing!["result"]!.ToString()).Contains(ProtocolConstants.SupportedProtocolVersions[^1]);
+        await Assert.That(unsupported![Result]!.ToString()).Contains(ProtocolConstants.SupportedProtocolVersions[0]);
+        await Assert.That(missing![Result]!.ToString()).Contains(ProtocolConstants.SupportedProtocolVersions[^1]);
     }
 
     /// <summary>Executes the Tools_List_And_Unknown_Call_Produce_Expected_Responses operation.</summary>
@@ -60,26 +74,30 @@ public class ProtocolParityTests
     {
         var list = ProtocolAdapter.HandleRequest(new Dictionary<string, object?>
         {
-            ["method"] = "tools/list",
+            [Method] = "tools/list",
             ["id"] = ListRequestId,
-            ["params"] = new Dictionary<string, object?>(),
+            [Params] = new Dictionary<string, object?>(),
         });
         var unknown = ProtocolAdapter.HandleRequest(new Dictionary<string, object?>
         {
-            ["method"] = "tools/call",
+            [Method] = "tools/call",
             ["id"] = UnknownToolRequestId,
-            ["params"] = new Dictionary<string, object?> { ["name"] = "unknown_tool", ["arguments"] = new Dictionary<string, object?>() },
+            [Params] = new Dictionary<string, object?>
+            {
+                ["name"] = "unknown_tool",
+                ["arguments"] = new Dictionary<string, object?>()
+            },
         });
 
-        await Assert.That(list!["result"]!.ToString()).Contains("reactivememory_status");
-        await Assert.That(list!["result"]!.ToString()).Contains("reactivememory_react_to_prompt");
-        await Assert.That(list!["result"]!.ToString()).Contains("reactivememory_hook_settings");
-        await Assert.That(list!["result"]!.ToString()).Contains("reactivememory_entities_lookup");
-        await Assert.That(list!["result"]!.ToString()).Contains("reactivememory_entities_list");
-        await Assert.That(list!["result"]!.ToString()).Contains("reactivememory_list_tunnels");
-        await Assert.That(list!["result"]!.ToString()).Contains("reactivememory_context_pack");
-        await Assert.That(list!["result"]!.ToString()).Contains("reactivememory_catalog_project");
-        await Assert.That(list!["result"]!.ToString()).Contains("reactivememory_migrate_legacy_storage");
+        await Assert.That(list![Result]!.ToString()).Contains("reactivememory_status");
+        await Assert.That(list![Result]!.ToString()).Contains("reactivememory_react_to_prompt");
+        await Assert.That(list![Result]!.ToString()).Contains("reactivememory_hook_settings");
+        await Assert.That(list![Result]!.ToString()).Contains("reactivememory_entities_lookup");
+        await Assert.That(list![Result]!.ToString()).Contains("reactivememory_entities_list");
+        await Assert.That(list![Result]!.ToString()).Contains("reactivememory_list_tunnels");
+        await Assert.That(list![Result]!.ToString()).Contains("reactivememory_context_pack");
+        await Assert.That(list![Result]!.ToString()).Contains("reactivememory_catalog_project");
+        await Assert.That(list![Result]!.ToString()).Contains("reactivememory_migrate_legacy_storage");
         await Assert.That(unknown!["error"]!.ToString()).Contains("-32601");
     }
 }

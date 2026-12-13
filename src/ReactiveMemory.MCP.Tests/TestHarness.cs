@@ -25,11 +25,29 @@ public sealed class TestHarness
     /// <summary>Gets or sets the Service value.</summary>
     public ReactiveMemoryService Service { get; }
 
+    /// <summary>Creates a harness with default memory options.</summary>
+    /// <returns>The initialized test harness.</returns>
+    public static Task<TestHarness> CreateAsync() => CreateAsync(null, null);
+
+    /// <summary>Creates a harness with customized memory options.</summary>
+    /// <param name="configure">The options customization.</param>
+    /// <returns>The initialized test harness.</returns>
+    public static Task<TestHarness> CreateAsync(Action<ReactiveMemoryOptions>? configure)
+        => CreateAsync(configure, null);
+
+    /// <summary>Creates a harness with a local model runtime.</summary>
+    /// <param name="localModelRuntime">The local model runtime.</param>
+    /// <returns>The initialized test harness.</returns>
+    public static Task<TestHarness> CreateAsync(ILocalModelRuntime localModelRuntime)
+        => CreateAsync(null, localModelRuntime);
+
     /// <summary>Executes the CreateAsync operation.</summary>
     /// <returns>The operation result.</returns>
     /// <param name="configure">The configure value.</param>
     /// <param name="localModelRuntime">The localModelRuntime value.</param>
-    public static async Task<TestHarness> CreateAsync(Action<ReactiveMemoryOptions>? configure = null, ILocalModelRuntime? localModelRuntime = null)
+    public static async Task<TestHarness> CreateAsync(
+        Action<ReactiveMemoryOptions>? configure,
+        ILocalModelRuntime? localModelRuntime)
     {
         var root = Path.Combine(Path.GetTempPath(), "reactive-memory-tests", Guid.NewGuid().ToString("N"));
         _ = Directory.CreateDirectory(root);
@@ -43,7 +61,7 @@ public sealed class TestHarness
         };
         configure?.Invoke(options);
 
-        var service = await ReactiveMemoryService.CreateAsync(options, localModelRuntime: localModelRuntime);
-        return new TestHarness(root, service);
+        var service = await ReactiveMemoryService.CreateAsync(options, null, null, localModelRuntime);
+        return new(root, service);
     }
 }

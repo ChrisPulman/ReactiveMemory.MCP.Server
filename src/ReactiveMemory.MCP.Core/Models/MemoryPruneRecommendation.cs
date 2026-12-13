@@ -4,12 +4,12 @@
 namespace ReactiveMemory.MCP.Core.Models;
 
 /// <summary>One explicit pruning recommendation or applied action.</summary>
-/// <param name="DrawerId">The DrawerId value.</param>
-/// <param name="Reason">The Reason value.</param>
-/// <param name="Action">The Action value.</param>
-/// <param name="KeepDrawerId">The KeepDrawerId value.</param>
-/// <param name="Confidence">The Confidence value.</param>
-/// <param name="Explanation">The Explanation value.</param>
+/// <param name = "DrawerId">The DrawerId value.</param>
+/// <param name = "Reason">The Reason value.</param>
+/// <param name = "Action">The Action value.</param>
+/// <param name = "KeepDrawerId">The KeepDrawerId value.</param>
+/// <param name = "Confidence">The Confidence value.</param>
+/// <param name = "Explanation">The Explanation value.</param>
 public sealed record MemoryPruneRecommendation(
     string DrawerId,
     MemoryPruneReason Reason,

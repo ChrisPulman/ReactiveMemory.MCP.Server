@@ -17,7 +17,10 @@ public sealed class LegacyStorageMigratorTests
     private const int ExpectedDrawerVectorCount = 2;
 
     /// <summary>Stores test state.</summary>
-    private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web) { WriteIndented = true };
+    private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web)
+    {
+        WriteIndented = true,
+    };
 
     /// <summary>Executes the Migration_Dry_Run_Detects_Legacy_Indexes_Without_Changing_Files operation.</summary>
     /// <returns>The operation result.</returns>
@@ -25,7 +28,10 @@ public sealed class LegacyStorageMigratorTests
     public async Task Migration_Dry_Run_Detects_Legacy_Indexes_Without_Changing_Files()
     {
         var setup = await CreateLegacyStorageAsync();
-        var drawerVectorsBefore = await File.ReadAllTextAsync(setup.Options.DrawerStorePath.Replace(".json", ".vectors.json", StringComparison.Ordinal));
+        var drawerVectorsBefore = await File.ReadAllTextAsync(setup.Options.DrawerStorePath.Replace(
+            ".json",
+            ".vectors.json",
+            StringComparison.Ordinal));
         var relayVectorsBefore = await File.ReadAllTextAsync(setup.Options.RelayVectorStorePath);
 
         var result = await setup.Migrator.MigrateAsync();
@@ -35,8 +41,12 @@ public sealed class LegacyStorageMigratorTests
         await Assert.That(result.DrawerVectors.LegacyEmbeddingRecords).IsEqualTo(1);
         await Assert.That(result.RelayVectors.MissingRecords).IsEqualTo(1);
         await Assert.That(result.DrawerVectors.MigratedRecords).IsEqualTo(0);
-        await Assert.That(await File.ReadAllTextAsync(setup.Options.DrawerStorePath.Replace(".json", ".vectors.json", StringComparison.Ordinal))).IsEqualTo(drawerVectorsBefore);
-        await Assert.That(await File.ReadAllTextAsync(setup.Options.RelayVectorStorePath)).IsEqualTo(relayVectorsBefore);
+        await Assert.That(await File.ReadAllTextAsync(setup.Options.DrawerStorePath.Replace(
+            ".json",
+            ".vectors.json",
+            StringComparison.Ordinal))).IsEqualTo(drawerVectorsBefore);
+        await Assert.That(await File.ReadAllTextAsync(setup.Options.RelayVectorStorePath))
+            .IsEqualTo(relayVectorsBefore);
     }
 
     /// <summary>Executes the Migration_Apply_Upgrades_Indexes_And_Is_Idempotent operation.</summary>
@@ -58,7 +68,8 @@ public sealed class LegacyStorageMigratorTests
         await Assert.That(secondPass.DrawerVectors.LegacyEmbeddingRecords).IsEqualTo(0);
         await Assert.That(secondPass.RelayVectors.MissingRecords).IsEqualTo(0);
         await Assert.That(drawerVectors.Count).IsEqualTo(ExpectedDrawerVectorCount);
-        await Assert.That(drawerVectors.Single(static record => record.Id == "drawer-1").EmbeddingProviderId).IsEqualTo("Hash");
+        await Assert.That(drawerVectors.Single(static record => record.Id == "drawer-1").EmbeddingProviderId)
+            .IsEqualTo("Hash");
         await Assert.That(drawerVectors.Any(static record => record.Id == "orphan")).IsTrue();
         await Assert.That(relayVectors.Single().Content).Contains("decisions|project-a|decisions|relay_default|");
     }
@@ -69,7 +80,12 @@ public sealed class LegacyStorageMigratorTests
     public async Task Migration_Mcp_Tool_Defaults_To_Supported_Dry_Run()
     {
         var harness = await TestHarness.CreateAsync();
-        await harness.Service.AddDrawerAsync("project", "decisions", "Keep legacy storage migration non-destructive by default.", "notes.md", "test");
+        await harness.Service.AddDrawerAsync(
+            "project",
+            "decisions",
+            "Keep legacy storage migration non-destructive by default.",
+            "notes.md",
+            "test");
 
         var json = await MemoryTools.MigrateLegacyStorageAsync(harness.Service);
 
@@ -92,24 +108,31 @@ public sealed class LegacyStorageMigratorTests
             RelayCollectionName = "reactivememory_relays",
         };
         _ = Directory.CreateDirectory(options.CorePath);
-        var drawer = new DrawerRecord(
-            "drawer-1",
-            "Use a background project catalog.",
-            "project-a",
-            "decisions",
-            "notes.md",
-            "agent",
-            "2026-07-10T00:00:00.0000000+00:00",
-            "2026-07-10");
-        await File.WriteAllTextAsync(options.DrawerStorePath, JsonSerializer.Serialize<DrawerRecord[]>([drawer], JsonOptions));
+        var drawer = CreateLegacyDrawer();
+        await File.WriteAllTextAsync(
+            options.DrawerStorePath,
+            JsonSerializer.Serialize<DrawerRecord[]>(
+            [drawer],
+            JsonOptions));
 
         var vectors = new List<VectorRecord>
         {
-            new(drawer.Id, drawer.Text, new Dictionary<string, string?> { ["sector"] = drawer.Sector }, new SimpleTextEmbeddingProvider().Embed(drawer.Text)),
+            new(
+                drawer.Id,
+                drawer.Text,
+                new Dictionary<string, string?> { ["sector"] = drawer.Sector },
+                new SimpleTextEmbeddingProvider().Embed(drawer.Text)),
         };
         if (includeOrphan)
         {
-            vectors.Add(new VectorRecord("orphan", "Preserve me", new Dictionary<string, string?>(), new SimpleTextEmbeddingProvider().Embed("Preserve me"), "Hash", 1, SimpleTextEmbeddingService.VectorDimensions));
+            vectors.Add(new(
+                "orphan",
+                "Preserve me",
+                new Dictionary<string, string?>(),
+                new SimpleTextEmbeddingProvider().Embed("Preserve me"),
+                "Hash",
+                1,
+                SimpleTextEmbeddingService.VectorDimensions));
         }
 
         var drawerVectorPath = Path.Combine(options.CorePath, $"{options.CollectionName}.vectors.json");
@@ -117,13 +140,38 @@ public sealed class LegacyStorageMigratorTests
         await File.WriteAllTextAsync(options.RelayVectorStorePath, "[]");
 
         var drawerStore = new DrawerStore(options);
-        var drawerVectors = new JsonVectorStore(options, new SimpleTextEmbeddingProvider(), options.CollectionName);
-        var relayVectors = new JsonVectorStore(options, new SimpleTextEmbeddingProvider(), options.RelayCollectionName);
+        var drawerVectors = new JsonVectorStore(
+            options,
+            new SimpleTextEmbeddingProvider(),
+            options.CollectionName);
+        var relayVectors = new JsonVectorStore(
+            options,
+            new SimpleTextEmbeddingProvider(),
+            options.RelayCollectionName);
         await drawerStore.InitializeAsync();
         await drawerVectors.InitializeAsync();
         await relayVectors.InitializeAsync();
-        return new LegacyStorageSetup(options, drawerVectors, relayVectors, new LegacyStorageMigrator(drawerStore, drawerVectors, relayVectors));
+        return new(
+            options,
+            drawerVectors,
+            relayVectors,
+            new LegacyStorageMigrator(
+            drawerStore,
+            drawerVectors,
+            relayVectors));
     }
+
+    /// <summary>Creates the drawer used by legacy index migration fixtures.</summary>
+    /// <returns>The drawer written before index migration.</returns>
+    private static DrawerRecord CreateLegacyDrawer() => new(
+        "drawer-1",
+        "Use a background project catalog.",
+        "project-a",
+        "decisions",
+        "notes.md",
+        "agent",
+        "2026-07-10T00:00:00.0000000+00:00",
+        "2026-07-10");
 
     /// <summary>Executes the LegacyStorageSetup operation.</summary>
     /// <param name="Options">The Options value.</param>

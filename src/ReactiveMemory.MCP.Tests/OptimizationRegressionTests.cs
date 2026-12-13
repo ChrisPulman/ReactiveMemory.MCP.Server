@@ -12,6 +12,9 @@ namespace ReactiveMemory.MCP.Tests;
 /// <summary>Provides OptimizationRegressionTests behavior.</summary>
 public class OptimizationRegressionTests
 {
+    /// <summary>Shared fixture value for project.</summary>
+    private const string Project = "project";
+
     /// <summary>Maximum number of search results requested by regression tests.</summary>
     private const int SearchResultLimit = 5;
 
@@ -24,27 +27,43 @@ public class OptimizationRegressionTests
     /// <summary>Duplicate similarity threshold used by the vector regression fixture.</summary>
     private const double DuplicateSimilarityThreshold = 0.9;
 
-    /// <summary>Default similarity emitted by the in-memory vector store.</summary>
-    private const double DefaultVectorSimilarity = 0.75;
-
     /// <summary>Executes the Search_Returns_Highest_Similarity_First_And_Preserves_Filters operation.</summary>
     /// <returns>The operation result.</returns>
     [Test]
     public async Task Search_Returns_Highest_Similarity_First_And_Preserves_Filters()
     {
+        const string Backend = "backend";
+
         var harness = await TestHarness.CreateAsync();
-        await ReactiveMemoryTools.AddDrawerAsync(harness.Service, "project", "backend", "JWT authentication token refresh for API", "a.md", "test");
-        await ReactiveMemoryTools.AddDrawerAsync(harness.Service, "project", "backend", "token", "b.md", "test");
-        await ReactiveMemoryTools.AddDrawerAsync(harness.Service, "notes", "planning", "authentication token milestone planning", "c.md", "test");
+        await ReactiveMemoryTools.AddDrawerAsync(
+            harness.Service,
+            Project,
+            Backend,
+            "JWT authentication token refresh for API",
+            "a.md",
+            "test");
+        await ReactiveMemoryTools.AddDrawerAsync(harness.Service, Project, Backend, "token", "b.md", "test");
+        await ReactiveMemoryTools.AddDrawerAsync(
+            harness.Service,
+            "notes",
+            "planning",
+            "authentication token milestone planning",
+            "c.md",
+            "test");
 
-        var result = await ReactiveMemoryTools.SearchAsync(harness.Service, "authentication token", SearchResultLimit, "project", "backend");
+        var result = await ReactiveMemoryTools.SearchAsync(
+            harness.Service,
+            "authentication token",
+            SearchResultLimit,
+            Project,
+            Backend);
 
-        await Assert.That(result.Filters["sector"]).IsEqualTo("project");
-        await Assert.That(result.Filters["vault"]).IsEqualTo("backend");
+        await Assert.That(result.Filters["sector"]).IsEqualTo(Project);
+        await Assert.That(result.Filters["vault"]).IsEqualTo(Backend);
         await Assert.That(result.Results.Count).IsEqualTo(ExpectedFilteredResultCount);
         await Assert.That(result.Results[0].Similarity).IsGreaterThan(result.Results[1].Similarity);
-        await Assert.That(result.Results[0].Sector).IsEqualTo("project");
-        await Assert.That(result.Results[0].Vault).IsEqualTo("backend");
+        await Assert.That(result.Results[0].Sector).IsEqualTo(Project);
+        await Assert.That(result.Results[0].Vault).IsEqualTo(Backend);
     }
 
     /// <summary>Executes the Graph_Stats_Counts_All_Cross_Sector_Edges_For_Shared_Vault operation.</summary>
@@ -52,10 +71,12 @@ public class OptimizationRegressionTests
     [Test]
     public async Task Graph_Stats_Counts_All_Cross_Sector_Edges_For_Shared_Vault()
     {
+        const string Shared = "shared";
+
         var harness = await TestHarness.CreateAsync();
-        await ReactiveMemoryTools.AddDrawerAsync(harness.Service, "sector-a", "shared", "a", "a.md", "test");
-        await ReactiveMemoryTools.AddDrawerAsync(harness.Service, "sector-b", "shared", "b", "b.md", "test");
-        await ReactiveMemoryTools.AddDrawerAsync(harness.Service, "sector-c", "shared", "c", "c.md", "test");
+        await ReactiveMemoryTools.AddDrawerAsync(harness.Service, "sector-a", Shared, "a", "a.md", "test");
+        await ReactiveMemoryTools.AddDrawerAsync(harness.Service, "sector-b", Shared, "b", "b.md", "test");
+        await ReactiveMemoryTools.AddDrawerAsync(harness.Service, "sector-c", Shared, "c", "c.md", "test");
 
         var stats = await ReactiveMemoryTools.GraphStatsAsync(harness.Service);
 
@@ -69,7 +90,10 @@ public class OptimizationRegressionTests
     [Test]
     public async Task Duplicate_Add_Does_Not_Rewrite_Vector_Stores()
     {
-        var root = Path.Combine(Path.GetTempPath(), "reactive-memory-duplicate-upsert", Guid.NewGuid().ToString("N"));
+        var root = Path.Combine(
+            Path.GetTempPath(),
+            "reactive-memory-duplicate-upsert",
+            Guid.NewGuid().ToString("N"));
         var options = new ReactiveMemoryOptions
         {
             CorePath = Path.Combine(root, "core"),
@@ -80,8 +104,18 @@ public class OptimizationRegressionTests
         var relayVectors = new CountingVectorStore();
         var service = await ReactiveMemoryService.CreateAsync(options, drawerVectors, relayVectors);
 
-        await service.AddDrawerAsync("project", "decisions", "Use SQLite WAL for temporal facts.", "notes.md", "test");
-        var duplicate = await service.AddDrawerAsync("project", "decisions", "Use SQLite WAL for temporal facts.", "notes.md", "test");
+        await service.AddDrawerAsync(
+            Project,
+            "decisions",
+            "Use SQLite WAL for temporal facts.",
+            "notes.md",
+            "test");
+        var duplicate = await service.AddDrawerAsync(
+            Project,
+            "decisions",
+            "Use SQLite WAL for temporal facts.",
+            "notes.md",
+            "test");
 
         await Assert.That(duplicate.Reason).IsEqualTo("already_exists");
         await Assert.That(drawerVectors.UpsertCount).IsEqualTo(1);
@@ -93,7 +127,10 @@ public class OptimizationRegressionTests
     [Test]
     public async Task Duplicate_Check_Rejects_Vector_False_Positive_Without_Lexical_Overlap()
     {
-        var root = Path.Combine(Path.GetTempPath(), "reactive-memory-duplicate-false-positive", Guid.NewGuid().ToString("N"));
+        var root = Path.Combine(
+            Path.GetTempPath(),
+            "reactive-memory-duplicate-false-positive",
+            Guid.NewGuid().ToString("N"));
         var options = new ReactiveMemoryOptions
         {
             CorePath = Path.Combine(root, "core"),
@@ -102,9 +139,16 @@ public class OptimizationRegressionTests
         };
         var drawerVectors = new CountingVectorStore(forceSimilarity: 1.0);
         var service = await ReactiveMemoryService.CreateAsync(options, drawerVectors, new CountingVectorStore());
-        await service.AddDrawerAsync("project", "notes", "Deployment pipeline blue-green rollout checklist.", "deploy.md", "test");
+        await service.AddDrawerAsync(
+            Project,
+            "notes",
+            "Deployment pipeline blue-green rollout checklist.",
+            "deploy.md",
+            "test");
 
-        var duplicate = await service.CheckDuplicateAsync("JWT authentication refresh token rotation", DuplicateSimilarityThreshold);
+        var duplicate = await service.CheckDuplicateAsync(
+            "JWT authentication refresh token rotation",
+            DuplicateSimilarityThreshold);
 
         await Assert.That(duplicate.IsDuplicate).IsFalse();
         await Assert.That(duplicate.Matches.Count).IsEqualTo(0);
@@ -114,6 +158,9 @@ public class OptimizationRegressionTests
     /// <param name="forceSimilarity">The optional forced similarity.</param>
     private sealed class CountingVectorStore(double? forceSimilarity = null) : IVectorStore
     {
+        /// <summary>Default similarity emitted by the in-memory vector store.</summary>
+        private const double DefaultVectorSimilarity = 0.75;
+
         /// <summary>Stores test state.</summary>
         private readonly List<VectorRecord> _records = [];
 
@@ -156,19 +203,33 @@ public class OptimizationRegressionTests
 
         /// <summary>Executes the GetAllAsync operation.</summary>
         /// <returns>The operation result.</returns>
-        public Task<IReadOnlyList<VectorRecord>> GetAllAsync() => Task.FromResult<IReadOnlyList<VectorRecord>>(_records.ToList());
+        public Task<IReadOnlyList<VectorRecord>> GetAllAsync()
+            => Task.FromResult<IReadOnlyList<VectorRecord>>(_records.ToList());
 
         /// <summary>Executes the QueryAsync operation.</summary>
         /// <returns>The operation result.</returns>
         /// <param name="queryText">The queryText value.</param>
         /// <param name="limit">The limit value.</param>
         /// <param name="filters">The filters value.</param>
-        public Task<VectorQueryResult> QueryAsync(string queryText, int limit, IReadOnlyDictionary<string, string?>? filters = null)
+        public Task<VectorQueryResult> QueryAsync(
+            string queryText,
+            int limit,
+            IReadOnlyDictionary<string, string?>? filters = null)
         {
             var hits = _records
-                .Where(record => filters is null || filters.All(filter => filter.Value is null || (record.Metadata.TryGetValue(filter.Key, out var value) && string.Equals(value, filter.Value, StringComparison.Ordinal))))
+                .Where(record => filters is null || filters.All(filter => filter.Value is null
+                    || (record.Metadata.TryGetValue(
+                    filter.Key,
+                    out var value) && string.Equals(
+                    value,
+                    filter.Value,
+                    StringComparison.Ordinal))))
                 .Take(Math.Max(1, limit))
-                .Select(record => new VectorQueryHit(record.Id, record.Content, record.Metadata, forceSimilarity ?? DefaultVectorSimilarity))
+                .Select(record => new VectorQueryHit(
+                    record.Id,
+                    record.Content,
+                    record.Metadata,
+                    forceSimilarity ?? DefaultVectorSimilarity))
                 .ToList();
             return Task.FromResult(new VectorQueryResult(queryText, hits));
         }
