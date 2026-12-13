@@ -4,12 +4,12 @@
 namespace ReactiveMemory.MCP.Core.Models;
 
 /// <summary>Relevant memory hit with persisted cognitive category metadata.</summary>
-/// <param name="DrawerId">The DrawerId value.</param>
-/// <param name="Text">The Text value.</param>
-/// <param name="Sector">The Sector value.</param>
-/// <param name="Vault">The Vault value.</param>
-/// <param name="Category">The Category value.</param>
-/// <param name="Similarity">The Similarity value.</param>
+/// <param name = "DrawerId">The DrawerId value.</param>
+/// <param name = "Text">The Text value.</param>
+/// <param name = "Sector">The Sector value.</param>
+/// <param name = "Vault">The Vault value.</param>
+/// <param name = "Category">The Category value.</param>
+/// <param name = "Similarity">The Similarity value.</param>
 public sealed record RelevantMemoryHit(
     string DrawerId,
     string Text,

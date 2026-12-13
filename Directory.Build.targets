@@ -1,0 +1,40 @@
+<Project>
+  <UsingTask TaskName="StampMcpPackageMetadata"
+             TaskFactory="RoslynCodeTaskFactory"
+             AssemblyFile="$(MSBuildToolsPath)/Microsoft.Build.Tasks.Core.dll">
+    <ParameterGroup>
+      <SourceFile ParameterType="System.String" Required="true" />
+      <DestinationFile ParameterType="System.String" Required="true" />
+      <PackageVersion ParameterType="System.String" Required="true" />
+    </ParameterGroup>
+    <Task>
+      <Using Namespace="System.IO" />
+      <Using Namespace="System.Text.RegularExpressions" />
+      <Code Type="Fragment" Language="cs"><![CDATA[
+        var metadata = File.ReadAllText(SourceFile);
+        var versionProperty = new Regex("\"version\"(\\s*:\\s*)\"[^\"]*\"");
+        var stampedMetadata = versionProperty.Replace(
+            metadata,
+            match => "\"version\"" + match.Groups[1].Value + "\"" + PackageVersion + "\"");
+        Directory.CreateDirectory(Path.GetDirectoryName(DestinationFile));
+        File.WriteAllText(DestinationFile, stampedMetadata);
+      ]]></Code>
+    </Task>
+  </UsingTask>
+
+  <Target Name="GenerateMcpPackageMetadata"
+          BeforeTargets="_GetPackageFiles"
+          DependsOnTargets="MinVer"
+          Condition="'$(MSBuildProjectName)' == 'CP.ReactiveMemory.MCP.Server'">
+    <PropertyGroup>
+      <McpPackageMetadataFile>$(IntermediateOutputPath)mcp/server.json</McpPackageMetadataFile>
+    </PropertyGroup>
+    <StampMcpPackageMetadata SourceFile="$(MSBuildThisFileDirectory).mcp/server.json"
+                             DestinationFile="$(McpPackageMetadataFile)"
+                             PackageVersion="$(PackageVersion)" />
+    <ItemGroup>
+      <None Remove="..\..\.mcp\server.json" />
+      <None Include="$(McpPackageMetadataFile)" Pack="true" PackagePath=".mcp/" />
+    </ItemGroup>
+  </Target>
+</Project>

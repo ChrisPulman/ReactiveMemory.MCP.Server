@@ -4,17 +4,18 @@
 namespace ReactiveMemory.MCP.Core.Models;
 
 /// <summary>Safe pruning result. Destructive actions occur only when Applied is true.</summary>
-/// <param name="Applied">The Applied value.</param>
-/// <param name="Recommendations">The Recommendations value.</param>
-/// <param name="DeletedDrawerIds">The DeletedDrawerIds value.</param>
-/// <param name="AuditEvents">The AuditEvents value.</param>
-/// <param name="AuditId">The AuditId value.</param>
+/// <param name = "Applied">The Applied value.</param>
+/// <param name = "Recommendations">The Recommendations value.</param>
+/// <param name = "DeletedDrawerIds">The DeletedDrawerIds value.</param>
+/// <param name = "AuditEvents">The AuditEvents value.</param>
+/// <param name = "AuditId">The AuditId value.</param>
 public sealed record MemoryPruneResult(
     bool Applied,
     IReadOnlyList<MemoryPruneRecommendation> Recommendations,
     IReadOnlyList<string> DeletedDrawerIds,
     List<string> AuditEvents,
-    string? AuditId = null)
+    string? AuditId =
+    null)
 {
     /// <summary>Gets documents the DryRun member.</summary>
     public bool DryRun => !Applied;

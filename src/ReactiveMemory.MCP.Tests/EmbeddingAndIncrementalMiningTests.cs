@@ -21,20 +21,24 @@ public class EmbeddingAndIncrementalMiningTests
     /// <summary>Number of repeated lines written to the incremental-mining fixture.</summary>
     private const int MiningFixtureLineCount = 20;
 
-    /// <summary>Embedding dimensionality returned by the fake provider.</summary>
-    private const int FakeEmbeddingDimensions = 3;
-
     /// <summary>Executes the JsonVectorStore_Uses_Custom_Embedding_Provider operation.</summary>
     /// <returns>The operation result.</returns>
     [Test]
     public async Task JsonVectorStore_Uses_Custom_Embedding_Provider()
     {
         var rootPath = Path.Combine(Path.GetTempPath(), "reactive-memory-embedding", Guid.NewGuid().ToString("N"));
-        var options = new ReactiveMemoryOptions { CorePath = rootPath, CollectionName = "entries", WalRootPath = Path.Combine(rootPath, "wal") };
+        var options = new ReactiveMemoryOptions
+        {
+            CorePath = rootPath,
+            CollectionName = "entries",
+            WalRootPath = Path.Combine(
+            rootPath,
+            "wal")
+        };
         var provider = new ConstantEmbeddingProvider();
-        var store = new JsonVectorStore(options, provider, options.CollectionName);
+        using var store = new JsonVectorStore(options, provider, options.CollectionName);
         await store.InitializeAsync();
-        await store.UpsertAsync(new VectorRecord("1", "alpha", new Dictionary<string, string?>()));
+        await store.UpsertAsync(new("1", "alpha", new Dictionary<string, string?>()));
 
         var result = await store.QueryAsync("alpha", VectorQueryLimit);
 
@@ -47,15 +51,37 @@ public class EmbeddingAndIncrementalMiningTests
     [Test]
     public async Task Project_Miner_Skips_Unchanged_Files_On_Second_Run()
     {
+        const string Project = "project";
+
+        const string Backend = "backend";
+
         var harness = await TestHarness.CreateAsync();
-        var projectRoot = Path.Combine(harness.RootPath, "project");
+        var projectRoot = Path.Combine(harness.RootPath, Project);
         _ = Directory.CreateDirectory(projectRoot);
         var filePath = Path.Combine(projectRoot, "notes.txt");
-        await File.WriteAllTextAsync(filePath, string.Join(Environment.NewLine, Enumerable.Repeat("backend api auth token", MiningFixtureLineCount)));
-        var miner = new ProjectMiner(harness.Service);
+        await File.WriteAllTextAsync(
+            filePath,
+            string.Join(
+            Environment.NewLine,
+            Enumerable.Repeat(
+            "backend api auth token",
+            MiningFixtureLineCount)));
+        using var miner = new ProjectMiner(harness.Service);
 
-        var first = await miner.MineAsync(projectRoot, "project", [new VaultDefinition("backend", "Backend", ["backend", "api", "auth"])]);
-        var second = await miner.MineAsync(projectRoot, "project", [new VaultDefinition("backend", "Backend", ["backend", "api", "auth"])]);
+        var first = await miner.MineAsync(
+            projectRoot,
+            Project,
+            [new VaultDefinition(
+            Backend,
+            "Backend",
+            [Backend, "api", "auth"])]);
+        var second = await miner.MineAsync(
+            projectRoot,
+            Project,
+            [new VaultDefinition(
+            Backend,
+            "Backend",
+            [Backend, "api", "auth"])]);
 
         await Assert.That(first).IsGreaterThanOrEqualTo(1);
         await Assert.That(second).IsEqualTo(0);
@@ -64,6 +90,9 @@ public class EmbeddingAndIncrementalMiningTests
     /// <summary>Provides ConstantEmbeddingProvider behavior.</summary>
     private sealed class ConstantEmbeddingProvider : IEmbeddingProvider
     {
+        /// <summary>Embedding dimensionality returned by the fake provider.</summary>
+        private const int FakeEmbeddingDimensions = 3;
+
         /// <summary>Gets the call count.</summary>
         public int Calls { get; private set; }
 

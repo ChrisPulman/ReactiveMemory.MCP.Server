@@ -4,8 +4,13 @@
 namespace ReactiveMemory.MCP.Core.Models;
 
 /// <summary>Acknowledged prompt/session checkpoint details.</summary>
-/// <param name="Found">True when a checkpoint existed.</param>
-/// <param name="AcknowledgedAt">Acknowledgement timestamp.</param>
-/// <param name="Summary">Human-readable checkpoint summary.</param>
-/// <param name="Checkpoint">Raw checkpoint payload if available.</param>
-public sealed record MemoriesFiledAwayResult(bool Found, string? AcknowledgedAt, string Summary, IReadOnlyDictionary<string, string?>? Checkpoint = null);
+/// <param name = "Found">True when a checkpoint existed.</param>
+/// <param name = "AcknowledgedAt">Acknowledgement timestamp.</param>
+/// <param name = "Summary">Human-readable checkpoint summary.</param>
+/// <param name = "Checkpoint">Raw checkpoint payload if available.</param>
+public sealed record MemoriesFiledAwayResult(
+    bool Found,
+    string? AcknowledgedAt,
+    string Summary,
+    IReadOnlyDictionary<string, string?>? Checkpoint =
+    null);

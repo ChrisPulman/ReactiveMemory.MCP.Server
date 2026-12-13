@@ -4,6 +4,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using ReactiveMemory.MCP.Core.Configuration;
+using ReactiveMemory.MCP.Core.Mining;
 using ReactiveMemory.MCP.Core.Storage;
 using ReactiveMemory.MCP.Core.Wiring;
 
@@ -19,8 +20,8 @@ public class HostBootstrapTests
     {
         using var host = ReactiveMemory.MCP.Server.Program.CreateHost([]);
         var service = host.Services.GetRequiredService<ReactiveMemory.MCP.Core.Services.ReactiveMemoryService>();
-        var catalog = host.Services.GetRequiredService<ReactiveMemory.MCP.Core.Mining.ProjectCatalogService>();
-        var catalogHost = host.Services.GetServices<IHostedService>().OfType<ReactiveMemory.MCP.Core.Mining.ProjectCatalogHostedService>().Single();
+        var catalog = host.Services.GetRequiredService<ProjectCatalogService>();
+        var catalogHost = host.Services.GetServices<IHostedService>().OfType<ProjectCatalogHostedService>().Single();
 
         await Assert.That(service).IsNotNull();
         await Assert.That(catalog).IsNotNull();
@@ -38,8 +39,11 @@ public class HostBootstrapTests
             CollectionName = "drawers",
             RelayCollectionName = "relays",
         };
-        var drawerStore = new DrawerStore(options);
-        var relayStore = new JsonVectorStore(options, new ReactiveMemory.MCP.Core.Services.SimpleTextEmbeddingProvider(), options.RelayCollectionName);
+        using var drawerStore = new DrawerStore(options);
+        using var relayStore = new JsonVectorStore(
+            options,
+            new ReactiveMemory.MCP.Core.Services.SimpleTextEmbeddingProvider(),
+            options.RelayCollectionName);
         await drawerStore.InitializeAsync();
         await relayStore.InitializeAsync();
 

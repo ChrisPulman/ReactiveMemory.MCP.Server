@@ -6,14 +6,11 @@ namespace ReactiveMemory.MCP.Core.Mining;
 /// <summary>Describes a project catalog job.</summary>
 public sealed class ProjectCatalogRequest
 {
-    /// <summary>Initializes a new instance of the <see cref="ProjectCatalogRequest"/> class.</summary>
-    /// <param name="projectRoot">The project root to mine.</param>
-    /// <param name="sector">The target memory sector.</param>
-    /// <param name="vaults">The vault routing definitions.</param>
-    public ProjectCatalogRequest(
-        string projectRoot,
-        string sector,
-        IReadOnlyList<VaultDefinition> vaults)
+    /// <summary>Initializes a new instance of the <see cref = "ProjectCatalogRequest"/> class.</summary>
+    /// <param name = "projectRoot">The project root to mine.</param>
+    /// <param name = "sector">The target memory sector.</param>
+    /// <param name = "vaults">The vault routing definitions.</param>
+    public ProjectCatalogRequest(string projectRoot, string sector, IReadOnlyList<VaultDefinition> vaults)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(projectRoot);
         ArgumentException.ThrowIfNullOrWhiteSpace(sector);
@@ -23,9 +20,9 @@ public sealed class ProjectCatalogRequest
         Vaults = vaults;
     }
 
-    /// <summary>Initializes a new instance of the <see cref="ProjectCatalogRequest"/> class.</summary>
-    /// <param name="projectRoot">The project root to mine.</param>
-    /// <param name="configPath">The mining configuration file path.</param>
+    /// <summary>Initializes a new instance of the <see cref = "ProjectCatalogRequest"/> class.</summary>
+    /// <param name = "projectRoot">The project root to mine.</param>
+    /// <param name = "configPath">The mining configuration file path.</param>
     public ProjectCatalogRequest(string projectRoot, string configPath)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(projectRoot);

@@ -7,9 +7,9 @@ namespace ReactiveMemory.MCP.Core.Storage;
 internal static class LogPayload
 {
     /// <summary>Creates a payload from named values.</summary>
-    /// <param name="values">The named payload values.</param>
+    /// <param name = "values">The named payload values.</param>
     /// <returns>A JSON-object-compatible dictionary.</returns>
-    public static IReadOnlyDictionary<string, object?> Create(params (string Name, object? Value)[] values)
+    internal static IReadOnlyDictionary<string, object?> Create(params (string Name, object? Value)[] values)
     {
         var payload = new Dictionary<string, object?>(values.Length, StringComparer.Ordinal);
         foreach (var (name, value) in values)

@@ -4,13 +4,13 @@
 namespace ReactiveMemory.MCP.Core.Models;
 
 /// <summary>Memory summarisation result.</summary>
-/// <param name="Summary">The Summary value.</param>
-/// <param name="InputCount">The InputCount value.</param>
-/// <param name="Category">The Category value.</param>
-/// <param name="UsedLocalModel">The UsedLocalModel value.</param>
-/// <param name="Provider">The Provider value.</param>
-/// <param name="AuditEvents">The AuditEvents value.</param>
-/// <param name="StoredSummaryDrawerId">The StoredSummaryDrawerId value.</param>
+/// <param name = "Summary">The Summary value.</param>
+/// <param name = "InputCount">The InputCount value.</param>
+/// <param name = "Category">The Category value.</param>
+/// <param name = "UsedLocalModel">The UsedLocalModel value.</param>
+/// <param name = "Provider">The Provider value.</param>
+/// <param name = "AuditEvents">The AuditEvents value.</param>
+/// <param name = "StoredSummaryDrawerId">The StoredSummaryDrawerId value.</param>
 public sealed record MemorySummaryResult(
     string Summary,
     int InputCount,
@@ -18,7 +18,8 @@ public sealed record MemorySummaryResult(
     bool UsedLocalModel,
     string Provider,
     List<string> AuditEvents,
-    string? StoredSummaryDrawerId = null)
+    string? StoredSummaryDrawerId =
+    null)
 {
     /// <summary>Gets documents the SourceCount member.</summary>
     public int SourceCount => InputCount;

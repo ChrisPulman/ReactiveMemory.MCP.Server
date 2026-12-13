@@ -4,12 +4,12 @@
 namespace ReactiveMemory.MCP.Core.Models;
 
 /// <summary>Contains a compact cross-project recall response produced by one concurrent operation.</summary>
-/// <param name="Query">Original recall query.</param>
-/// <param name="Filters">Sector and vault filters applied to both searches.</param>
-/// <param name="Items">Deduplicated, relevance-ordered context items.</param>
-/// <param name="CharacterCount">Combined character count of all item text.</param>
-/// <param name="CandidateCount">Number of unique candidates found before response budgeting.</param>
-/// <param name="Truncated">Whether an item or character bound excluded available context.</param>
+/// <param name = "Query">Original recall query.</param>
+/// <param name = "Filters">Sector and vault filters applied to both searches.</param>
+/// <param name = "Items">Deduplicated, relevance-ordered context items.</param>
+/// <param name = "CharacterCount">Combined character count of all item text.</param>
+/// <param name = "CandidateCount">Number of unique candidates found before response budgeting.</param>
+/// <param name = "Truncated">Whether an item or character bound excluded available context.</param>
 public sealed record ContextPackResult(
     string Query,
     IReadOnlyDictionary<string, string?> Filters,

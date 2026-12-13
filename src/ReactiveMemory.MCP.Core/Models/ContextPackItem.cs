@@ -4,14 +4,14 @@
 namespace ReactiveMemory.MCP.Core.Models;
 
 /// <summary>Represents one compact, deduplicated memory item and the recall sources that contributed it.</summary>
-/// <param name="DrawerId">Stable drawer identifier.</param>
-/// <param name="Text">Budget-bounded context text.</param>
-/// <param name="Sector">Project or domain sector.</param>
-/// <param name="Vault">Memory category within the sector.</param>
-/// <param name="SourceFile">Original source file when available.</param>
-/// <param name="Similarity">Highest similarity reported by either recall source.</param>
-/// <param name="HasRelayHint">Whether compact relay recall found this drawer.</param>
-/// <param name="HasSemanticHit">Whether semantic recall found this drawer.</param>
+/// <param name = "DrawerId">Stable drawer identifier.</param>
+/// <param name = "Text">Budget-bounded context text.</param>
+/// <param name = "Sector">Project or domain sector.</param>
+/// <param name = "Vault">Memory category within the sector.</param>
+/// <param name = "SourceFile">Original source file when available.</param>
+/// <param name = "Similarity">Highest similarity reported by either recall source.</param>
+/// <param name = "HasRelayHint">Whether compact relay recall found this drawer.</param>
+/// <param name = "HasSemanticHit">Whether semantic recall found this drawer.</param>
 public sealed record ContextPackItem(
     string DrawerId,
     string Text,

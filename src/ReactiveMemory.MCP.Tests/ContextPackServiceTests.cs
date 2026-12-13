@@ -9,6 +9,18 @@ namespace ReactiveMemory.MCP.Tests;
 /// <summary>Provides ContextPackServiceTests behavior.</summary>
 public sealed class ContextPackServiceTests
 {
+    /// <summary>Shared fixture value for project-a.</summary>
+    private const string ProjectA = "project-a";
+
+    /// <summary>Shared fixture value for decisions.</summary>
+    private const string Decisions = "decisions";
+
+    /// <summary>Shared fixture value for context.</summary>
+    private const string Context = "context";
+
+    /// <summary>Shared fixture value for facts.</summary>
+    private const string Facts = "facts";
+
     /// <summary>Representative relay similarity used by merge tests.</summary>
     private const double RelaySimilarity = 0.8;
 
@@ -52,8 +64,14 @@ public sealed class ContextPackServiceTests
     {
         var relayStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var semanticStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var relay = Result(new SearchHit("drawer-1", "relay hint", "project-a", "decisions", "relay", RelaySimilarity));
-        var semantic = Result(new SearchHit("drawer-1", "complete semantic context", "project-a", "decisions", "source.md", SemanticSimilarity));
+        var relay = Result(new SearchHit("drawer-1", "relay hint", ProjectA, Decisions, "relay", RelaySimilarity));
+        var semantic = Result(new SearchHit(
+            "drawer-1",
+            "complete semantic context",
+            ProjectA,
+            Decisions,
+            "source.md",
+            SemanticSimilarity));
         var service = new ContextPackService(
             async (_, _, _, _) =>
             {
@@ -68,7 +86,7 @@ public sealed class ContextPackServiceTests
                 return semantic;
             });
 
-        var pack = await service.CreateAsync("context", new ContextPackBudget());
+        var pack = await service.CreateAsync(Context, new());
 
         await Assert.That(pack.Items.Count).IsEqualTo(1);
         await Assert.That(pack.Items[0].Text).IsEqualTo("complete semantic context");
@@ -83,12 +101,27 @@ public sealed class ContextPackServiceTests
     public async Task Create_Applies_Strict_Item_And_Character_Budgets()
     {
         var relay = Result(
-            new SearchHit("drawer-a", "123456789", "project-a", "decisions", "a.md", SemanticSimilarity),
+            new SearchHit("drawer-a", "123456789", ProjectA, Decisions, "a.md", SemanticSimilarity),
             new SearchHit("drawer-b", "abcdefghi", "project-b", "patterns", "b.md", RelaySimilarity),
-            new SearchHit("drawer-c", "discarded", "project-c", "facts", "c.md", LowSimilarity));
-        var service = new ContextPackService((_, _, _, _) => Task.FromResult(relay), (_, _, _, _) => Task.FromResult(EmptyResult));
+            new SearchHit("drawer-c", "discarded", "project-c", Facts, "c.md", LowSimilarity));
+        var service = new ContextPackService(
+            (
+            _,
+            _,
+            _,
+            _) => Task.FromResult(relay),
+            static (
+            _,
+            _,
+            _,
+            _) => Task.FromResult(EmptyResult));
 
-        var pack = await service.CreateAsync("context", new ContextPackBudget(StrictBudgetItemLimit, StrictBudgetCharacterLimit, StrictBudgetItemCharacterLimit));
+        var pack = await service.CreateAsync(
+            Context,
+            new(
+            StrictBudgetItemLimit,
+            StrictBudgetCharacterLimit,
+            StrictBudgetItemCharacterLimit));
 
         await Assert.That(pack.Items.Count).IsEqualTo(StrictBudgetItemLimit);
         await Assert.That(pack.CharacterCount).IsEqualTo(StrictBudgetCharacterLimit);
@@ -102,12 +135,27 @@ public sealed class ContextPackServiceTests
     public async Task Create_Prioritizes_One_Hit_Per_Project_Before_Additional_Project_Hits()
     {
         var semantic = Result(
-            new SearchHit("drawer-a1", "first", "project-a", "facts", "a1.md", HighestDiversitySimilarity),
-            new SearchHit("drawer-a2", "second", "project-a", "facts", "a2.md", SecondDiversitySimilarity),
-            new SearchHit("drawer-b1", "cross project", "project-b", "facts", "b1.md", LowSimilarity));
-        var service = new ContextPackService((_, _, _, _) => Task.FromResult(EmptyResult), (_, _, _, _) => Task.FromResult(semantic));
+            new SearchHit("drawer-a1", "first", ProjectA, Facts, "a1.md", HighestDiversitySimilarity),
+            new SearchHit("drawer-a2", "second", ProjectA, Facts, "a2.md", SecondDiversitySimilarity),
+            new SearchHit("drawer-b1", "cross project", "project-b", Facts, "b1.md", LowSimilarity));
+        var service = new ContextPackService(
+            static (
+            _,
+            _,
+            _,
+            _) => Task.FromResult(EmptyResult),
+            (
+            _,
+            _,
+            _,
+            _) => Task.FromResult(semantic));
 
-        var pack = await service.CreateAsync("context", new ContextPackBudget(StrictBudgetItemLimit, DiversityCharacterLimit, StrictBudgetItemCharacterLimit));
+        var pack = await service.CreateAsync(
+            Context,
+            new(
+            StrictBudgetItemLimit,
+            DiversityCharacterLimit,
+            StrictBudgetItemCharacterLimit));
 
         await Assert.That(pack.Items[0].DrawerId).IsEqualTo("drawer-a1");
         await Assert.That(pack.Items[1].DrawerId).IsEqualTo("drawer-b1");
@@ -119,10 +167,20 @@ public sealed class ContextPackServiceTests
     public async Task Create_Composes_With_Reactive_Memory_Service_Methods()
     {
         var harness = await TestHarness.CreateAsync();
-        await harness.Service.AddDrawerAsync("project-a", "decisions", "Use compact context packs for agent handoffs", "decision.md", "test");
+        await harness.Service.AddDrawerAsync(
+            ProjectA,
+            Decisions,
+            "Use compact context packs for agent handoffs",
+            "decision.md",
+            "test");
         var service = new ContextPackService(harness.Service.SearchRelaysAsync, harness.Service.SearchAsync);
 
-        var pack = await service.CreateAsync("compact context agent handoffs", new ContextPackBudget(IntegrationItemLimit, IntegrationCharacterLimit, IntegrationItemLimit));
+        var pack = await service.CreateAsync(
+            "compact context agent handoffs",
+            new(
+            IntegrationItemLimit,
+            IntegrationCharacterLimit,
+            IntegrationItemLimit));
 
         await Assert.That(pack.Items.Count).IsGreaterThanOrEqualTo(1);
         await Assert.That(pack.Items[0].DrawerId).IsNotNullOrWhiteSpace();
@@ -133,7 +191,7 @@ public sealed class ContextPackServiceTests
     /// <returns>The operation result.</returns>
     /// <param name="hits">The hits value.</param>
     private static SearchResult Result(params SearchHit[] hits) => new(
-        "context",
+        Context,
         new Dictionary<string, string?>(),
         hits);
 }

@@ -11,7 +11,10 @@ namespace ReactiveMemory.MCP.Core.Storage;
 public sealed class ExplicitTunnelStore : IDisposable
 {
     /// <summary>Documents the JsonOptions member.</summary>
-    private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web) { WriteIndented = true };
+    private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web)
+    {
+        WriteIndented = true
+    };
 
     /// <summary>Documents the _filePath member.</summary>
     private readonly string _filePath;
@@ -22,15 +25,17 @@ public sealed class ExplicitTunnelStore : IDisposable
     /// <summary>Documents the _disposed member.</summary>
     private bool _disposed;
 
-    /// <summary>Initializes a new instance of the <see cref="ExplicitTunnelStore"/> class.</summary>
-    /// <param name="options">ReactiveMemory options.</param>
+    /// <summary>Initializes a new instance of the <see cref = "ExplicitTunnelStore"/> class.</summary>
+    /// <param name = "options">ReactiveMemory options.</param>
     public ExplicitTunnelStore(ReactiveMemoryOptions options)
         : this(options?.ExplicitTunnelsPath ?? throw new ArgumentNullException(nameof(options)))
     {
     }
 
-    /// <summary>Initializes a new instance of the <see cref="ExplicitTunnelStore"/> class with an explicit file path.</summary>
-    /// <param name="filePath">Backing file path.</param>
+    /// <summary>
+    /// Initializes a new instance of the <see cref = "ExplicitTunnelStore"/> class with an explicit file path.
+    /// </summary>
+    /// <param name = "filePath">Backing file path.</param>
     public ExplicitTunnelStore(string filePath)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(filePath);
@@ -54,10 +59,12 @@ public sealed class ExplicitTunnelStore : IDisposable
     /// <returns>The operation result.</returns>
     public async Task InitializeAsync()
     {
-        if (!File.Exists(_filePath))
+        if (File.Exists(_filePath))
         {
-            await File.WriteAllTextAsync(_filePath, "[]");
+            return;
         }
+
+        await File.WriteAllTextAsync(_filePath, "[]");
     }
 
     /// <summary>Gets all stored tunnels.</summary>
@@ -76,7 +83,7 @@ public sealed class ExplicitTunnelStore : IDisposable
     }
 
     /// <summary>Adds or replaces a tunnel with the same identifier.</summary>
-    /// <param name="tunnel">The tunnel value.</param>
+    /// <param name = "tunnel">The tunnel value.</param>
     /// <returns>The operation result.</returns>
     public async Task<ExplicitTunnelRecord?> UpsertAsync(ExplicitTunnelRecord tunnel)
     {
@@ -109,7 +116,7 @@ public sealed class ExplicitTunnelStore : IDisposable
     }
 
     /// <summary>Deletes a tunnel by identifier.</summary>
-    /// <param name="tunnelId">The tunnelId value.</param>
+    /// <param name = "tunnelId">The tunnelId value.</param>
     /// <returns>The operation result.</returns>
     public async Task<bool> DeleteAsync(string tunnelId)
     {
@@ -118,7 +125,12 @@ public sealed class ExplicitTunnelStore : IDisposable
         try
         {
             var items = await ReadUnsafeAsync();
-            var removed = items.RemoveAll(item => string.Equals(item.TunnelId, tunnelId, StringComparison.Ordinal)) > 0;
+            var removed =
+                items.RemoveAll(item => string.Equals(
+                item.TunnelId,
+                tunnelId,
+                StringComparison.Ordinal)) >
+                0;
             if (removed)
             {
                 await WriteUnsafeAsync(items);
@@ -147,7 +159,7 @@ public sealed class ExplicitTunnelStore : IDisposable
 
     /// <summary>Documents the WriteUnsafeAsync member.</summary>
     /// <returns>The operation result.</returns>
-    /// <param name="tunnels">The tunnels value.</param>
+    /// <param name = "tunnels">The tunnels value.</param>
     private async Task WriteUnsafeAsync(List<ExplicitTunnelRecord> tunnels)
     {
         ArgumentNullException.ThrowIfNull(tunnels);

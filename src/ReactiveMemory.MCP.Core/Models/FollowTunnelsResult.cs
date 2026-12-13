@@ -4,8 +4,12 @@
 namespace ReactiveMemory.MCP.Core.Models;
 
 /// <summary>Follow-tunnels result.</summary>
-/// <param name="StartSector">Starting sector.</param>
-/// <param name="StartVault">Starting vault.</param>
-/// <param name="Tunnels">Connected explicit tunnels.</param>
-/// <param name="ConnectedDrawers">Drawers reachable through connected tunnels.</param>
-public sealed record FollowTunnelsResult(string StartSector, string StartVault, IReadOnlyList<ExplicitTunnelRecord> Tunnels, IReadOnlyList<DrawerRecord> ConnectedDrawers);
+/// <param name = "StartSector">Starting sector.</param>
+/// <param name = "StartVault">Starting vault.</param>
+/// <param name = "Tunnels">Connected explicit tunnels.</param>
+/// <param name = "ConnectedDrawers">Drawers reachable through connected tunnels.</param>
+public sealed record FollowTunnelsResult(
+    string StartSector,
+    string StartVault,
+    IReadOnlyList<ExplicitTunnelRecord> Tunnels,
+    IReadOnlyList<DrawerRecord> ConnectedDrawers);

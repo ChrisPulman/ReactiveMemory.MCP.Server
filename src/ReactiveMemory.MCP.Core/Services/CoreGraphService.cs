@@ -1,6 +1,7 @@
 // Copyright (c) 2022-2026 Chris Pulman. All rights reserved.
 // Chris Pulman licenses this file to you under the MIT license.
 // See the LICENSE file in the project root for full license information.
+using System.Runtime.InteropServices;
 using ReactiveMemory.MCP.Core.Models;
 
 namespace ReactiveMemory.MCP.Core.Services;
@@ -21,17 +22,27 @@ public static class CoreGraphService
     private const int MaximumFuzzyMatches = 5;
 
     /// <summary>
-    /// Traverses the vault network starting from the specified vault, returning reachable vaults up to the specified
-    /// maximum number of hops.
+    /// Traverses the vault network starting from the specified vault, returning reachable vaults up to the
+    /// specified maximum number of hops.
     /// </summary>
-    /// <remarks>Traversal is breadth-first and limited to a maximum of 50 results. If the starting vault does
-    /// not exist, the result includes fuzzy-matched suggestions.</remarks>
-    /// <param name="drawers">The collection of drawer records representing the vault network to traverse. Cannot be null.</param>
-    /// <param name="startVault">The name of the vault from which to start the traversal. Cannot be null or whitespace.</param>
-    /// <param name="maxHops">The maximum number of hops to traverse from the starting vault. Must be zero or greater.</param>
-    /// <returns>A TraverseResult containing the traversal entries for all reachable vaults within the specified hop limit,
+    /// <param name="drawers">
+    /// The collection of drawer records representing the vault network to traverse. Cannot be null.
+    /// </param>
+    /// <param name="startVault">
+    /// The name of the vault from which to start the traversal. Cannot be null or whitespace.
+    /// </param>
+    /// <param name="maxHops">
+    /// The maximum number of hops to traverse from the starting vault. Must be zero or greater.
+    /// </param>
+    /// <returns>
+    /// A TraverseResult containing the traversal entries for all reachable vaults within the specified hop limit,
     /// ordered by hop count and entry count. If the starting vault is not found, the result indicates the error and
-    /// provides suggestions.</returns>
+    /// provides suggestions.
+    /// </returns>
+    /// <remarks>
+    /// Traversal is breadth-first and limited to a maximum of 50 results. If the starting vault does not exist, the
+    /// result includes fuzzy-matched suggestions.
+    /// </remarks>
     public static TraverseResult Traverse(IReadOnlyList<DrawerRecord> drawers, string startVault, int maxHops)
     {
         ArgumentNullException.ThrowIfNull(drawers);
@@ -40,7 +51,7 @@ public static class CoreGraphService
         var (nodes, edges) = Build(drawers);
         if (!nodes.TryGetValue(startVault, out var start))
         {
-            return new TraverseResult(startVault, [], $"Vault '{startVault}' not found", FuzzyMatch(startVault, nodes.Keys));
+            return new(startVault, [], $"Vault '{startVault}' not found", FuzzyMatch(startVault, nodes.Keys));
         }
 
         var results = new List<TraverseEntry>(Math.Min(nodes.Count, MaximumGraphResults))
@@ -77,23 +88,40 @@ public static class CoreGraphService
                 queue.Enqueue((neighbor.Vault, depth + 1));
                 if (results.Count == 50)
                 {
-                    return new TraverseResult(startVault, results.OrderBy(entry => entry.Hop).ThenByDescending(entry => entry.Count).ToList());
+                    return new(
+                        startVault,
+                        results.OrderBy(static entry => entry.Hop)
+                            .ThenByDescending(static entry => entry.Count).ToList());
                 }
             }
         }
 
-        return new TraverseResult(startVault, results.OrderBy(entry => entry.Hop).ThenByDescending(entry => entry.Count).ToList());
+        return new(
+            startVault,
+            results.OrderBy(static entry => entry.Hop).ThenByDescending(static entry => entry.Count).ToList());
     }
 
-    /// <summary>Finds tunnel entries that connect sectors based on the provided drawer records and optional sector filters.</summary>
-    /// <remarks>If both sectorA and sectorB are specified, only tunnels that include both sectors are
-    /// returned. If neither is specified, all tunnels are considered. The result is limited to a maximum of 50 entries,
-    /// sorted by descending usage count.</remarks>
-    /// <param name="drawers">The collection of drawer records to analyze for tunnel connections. Cannot be null.</param>
-    /// <param name="sectorA">The name of the first sector to filter tunnels by, or null to include tunnels from any sector.</param>
-    /// <param name="sectorB">The name of the second sector to filter tunnels by, or null to include tunnels from any sector.</param>
-    /// <returns>A TunnelsResult containing up to 50 tunnel entries that match the specified sector filters, ordered by usage
-    /// count descending.</returns>
+    /// <summary>
+    /// Finds tunnel entries that connect sectors based on the provided drawer records and optional sector filters.
+    /// </summary>
+    /// <param name="drawers">
+    /// The collection of drawer records to analyze for tunnel connections. Cannot be null.
+    /// </param>
+    /// <param name="sectorA">
+    /// The name of the first sector to filter tunnels by, or null to include tunnels from any sector.
+    /// </param>
+    /// <param name="sectorB">
+    /// The name of the second sector to filter tunnels by, or null to include tunnels from any sector.
+    /// </param>
+    /// <returns>
+    /// A TunnelsResult containing up to 50 tunnel entries that match the specified sector filters, ordered by usage
+    /// count descending.
+    /// </returns>
+    /// <remarks>
+    /// If both sectorA and sectorB are specified, only tunnels that include both sectors are returned. If neither
+    /// is specified, all tunnels are considered. The result is limited to a maximum of 50 entries, sorted by
+    /// descending usage count.
+    /// </remarks>
     public static TunnelsResult FindTunnels(IReadOnlyList<DrawerRecord> drawers, string? sectorA, string? sectorB)
     {
         ArgumentNullException.ThrowIfNull(drawers);
@@ -118,7 +146,12 @@ public static class CoreGraphService
                 continue;
             }
 
-            tunnels.Add(new TunnelEntry(pair.Key, node.GetOrderedSectors(), node.GetOrderedRelays(), node.Count, node.GetRecentDate()));
+            tunnels.Add(new(
+                pair.Key,
+                node.GetOrderedSectors(),
+                node.GetOrderedRelays(),
+                node.Count,
+                node.GetRecentDate()));
         }
 
         tunnels.Sort(static (left, right) => right.Count.CompareTo(left.Count));
@@ -127,15 +160,22 @@ public static class CoreGraphService
             tunnels.RemoveRange(MaximumGraphResults, tunnels.Count - MaximumGraphResults);
         }
 
-        return new TunnelsResult(tunnels);
+        return new(tunnels);
     }
 
-    /// <summary>Calculates statistical information about the vault graph represented by the specified collection of drawer records.</summary>
-    /// <remarks>A tunnel vault is defined as a vault associated with two or more sectors. The method computes
-    /// the number of such vaults, as well as the total number of edges formed by sector associations.</remarks>
+    /// <summary>
+    /// Calculates statistical information about the vault graph represented by the specified collection of drawer
+    /// records.
+    /// </summary>
     /// <param name="drawers">The collection of drawer records to analyze. Cannot be null.</param>
-    /// <returns>A GraphStatsResult containing the total number of vaults, the number of tunnel vaults, the total number of
-    /// edges, and a mapping of vault counts per sector.</returns>
+    /// <returns>
+    /// A GraphStatsResult containing the total number of vaults, the number of tunnel vaults, the total number of
+    /// edges, and a mapping of vault counts per sector.
+    /// </returns>
+    /// <remarks>
+    /// A tunnel vault is defined as a vault associated with two or more sectors. The method computes the number of
+    /// such vaults, as well as the total number of edges formed by sector associations.
+    /// </remarks>
     public static GraphStatsResult Stats(IReadOnlyList<DrawerRecord> drawers)
     {
         ArgumentNullException.ThrowIfNull(drawers);
@@ -167,13 +207,14 @@ public static class CoreGraphService
             }
         }
 
-        return new GraphStatsResult(nodes.Count, tunnelVaults, totalEdges, vaultsPerSector);
+        return new(nodes.Count, tunnelVaults, totalEdges, vaultsPerSector);
     }
 
     /// <summary>Documents the Build member.</summary>
-    /// <returns>The operation result.</returns>
     /// <param name="drawers">The drawers value.</param>
-    private static (Dictionary<string, NodeState> Nodes, Dictionary<string, List<NeighborLink>> Edges) Build(IReadOnlyList<DrawerRecord> drawers)
+    /// <returns>The operation result.</returns>
+    private static (Dictionary<string, NodeState> Nodes, Dictionary<string, List<NeighborLink>> Edges) Build(
+        IReadOnlyList<DrawerRecord> drawers)
     {
         var nodes = BuildNodes(drawers);
         return (nodes, BuildEdges(nodes));
@@ -187,16 +228,18 @@ public static class CoreGraphService
         var nodes = new Dictionary<string, NodeState>(StringComparer.Ordinal);
         foreach (var drawer in drawers)
         {
-            if (string.IsNullOrWhiteSpace(drawer.Vault) || string.Equals(drawer.Vault, "general", StringComparison.Ordinal) || string.IsNullOrWhiteSpace(drawer.Sector))
+            if (string.IsNullOrWhiteSpace(drawer.Vault) ||
+                string.Equals(
+                drawer.Vault,
+                "general",
+                StringComparison.Ordinal) ||
+                string.IsNullOrWhiteSpace(drawer.Sector))
             {
                 continue;
             }
 
-            if (!nodes.TryGetValue(drawer.Vault, out var node))
-            {
-                node = new();
-                nodes.Add(drawer.Vault, node);
-            }
+            ref var node = ref CollectionsMarshal.GetValueRefOrAddDefault(nodes, drawer.Vault, out _);
+            node ??= new();
 
             _ = node.Sectors.Add(drawer.Sector);
             if (!string.IsNullOrWhiteSpace(drawer.Relay))
@@ -241,8 +284,8 @@ public static class CoreGraphService
                     continue;
                 }
 
-                edges[leftVault].Add(new NeighborLink(rightVault, sharedSectors));
-                edges[rightVault].Add(new NeighborLink(leftVault, sharedSectors));
+                edges[leftVault].Add(new(rightVault, sharedSectors));
+                edges[rightVault].Add(new(leftVault, sharedSectors));
             }
         }
 
@@ -250,9 +293,9 @@ public static class CoreGraphService
     }
 
     /// <summary>Documents the GetSharedSectors member.</summary>
-    /// <returns>The operation result.</returns>
     /// <param name="left">The left value.</param>
     /// <param name="right">The right value.</param>
+    /// <returns>The operation result.</returns>
     private static List<string> GetSharedSectors(HashSet<string> left, HashSet<string> right)
     {
         var source = left.Count <= right.Count ? left : right;
@@ -271,18 +314,22 @@ public static class CoreGraphService
     }
 
     /// <summary>Documents the CreateTraverseEntry member.</summary>
-    /// <returns>The operation result.</returns>
     /// <param name="vault">The vault value.</param>
     /// <param name="node">The node value.</param>
     /// <param name="hop">The hop value.</param>
     /// <param name="connectedVia">The connectedVia value.</param>
-    private static TraverseEntry CreateTraverseEntry(string vault, NodeState node, int hop, IReadOnlyList<string>? connectedVia)
+    /// <returns>The operation result.</returns>
+    private static TraverseEntry CreateTraverseEntry(
+        string vault,
+        NodeState node,
+        int hop,
+        IReadOnlyList<string>? connectedVia)
         => new(vault, node.GetOrderedSectors(), node.GetOrderedRelays(), node.Count, hop, connectedVia);
 
     /// <summary>Documents the FuzzyMatch member.</summary>
-    /// <returns>The operation result.</returns>
     /// <param name="query">The query value.</param>
     /// <param name="vaults">The vaults value.</param>
+    /// <returns>The operation result.</returns>
     private static List<string> FuzzyMatch(string query, IEnumerable<string> vaults)
     {
         var normalized = query.ToLowerInvariant();
@@ -292,9 +339,15 @@ public static class CoreGraphService
         foreach (var vault in vaults)
         {
             var lowered = vault.ToLowerInvariant();
-            var score = lowered.Contains(normalized, StringComparison.Ordinal)
-                ? 1.0
-                : Convert.ToDouble(HasAnyPart(lowered, parts), System.Globalization.CultureInfo.InvariantCulture) * PartialMatchWeight;
+            var score =
+                lowered.Contains(normalized, StringComparison.Ordinal)
+                    ? 1.0
+                    : Convert.ToDouble(
+                    HasAnyPart(
+                    lowered,
+                    parts),
+                    System.Globalization.CultureInfo.InvariantCulture) *
+                    PartialMatchWeight;
             if (score > 0)
             {
                 matches.Add((vault, score));
@@ -304,7 +357,10 @@ public static class CoreGraphService
         matches.Sort(static (left, right) =>
         {
             var scoreComparison = right.Score.CompareTo(left.Score);
-            return scoreComparison != 0 ? scoreComparison : StringComparer.Ordinal.Compare(left.Vault, right.Vault);
+            return scoreComparison !=
+                0 ? scoreComparison : StringComparer.Ordinal.Compare(
+                left.Vault,
+                right.Vault);
         });
 
         if (matches.Count > MaximumFuzzyMatches)
@@ -322,9 +378,9 @@ public static class CoreGraphService
     }
 
     /// <summary>Documents the HasAnyPart member.</summary>
-    /// <returns>The operation result.</returns>
     /// <param name="vault">The vault value.</param>
     /// <param name="parts">The parts value.</param>
+    /// <returns>The operation result.</returns>
     private static bool HasAnyPart(string vault, string[] parts)
     {
         for (var i = 0; i < parts.Length; i++)
@@ -354,10 +410,10 @@ public static class CoreGraphService
         private int _recentDateCount;
 
         /// <summary>Gets documents the Sectors member.</summary>
-        public HashSet<string> Sectors { get; } = new(StringComparer.Ordinal);
+        public HashSet<string> Sectors { get; } = [with(StringComparer.Ordinal)];
 
         /// <summary>Gets documents the Relays member.</summary>
-        public HashSet<string> Relays { get; } = new(StringComparer.Ordinal);
+        public HashSet<string> Relays { get; } = [with(StringComparer.Ordinal)];
 
         /// <summary>Gets or sets documents the Count member.</summary>
         public int Count { get; set; }
@@ -368,7 +424,8 @@ public static class CoreGraphService
         {
             if (_recentDateCount < _recentDates.Length)
             {
-                _recentDates[_recentDateCount++] = value;
+                _recentDates[_recentDateCount] = value;
+                _recentDateCount++;
                 return;
             }
 

@@ -4,6 +4,6 @@
 namespace ReactiveMemory.MCP.Core.Models;
 
 /// <summary>Vector query result.</summary>
-/// <param name="QueryText">The QueryText value.</param>
-/// <param name="Hits">The Hits value.</param>
+/// <param name = "QueryText">The QueryText value.</param>
+/// <param name = "Hits">The Hits value.</param>
 public sealed record VectorQueryResult(string QueryText, IReadOnlyList<VectorQueryHit> Hits);

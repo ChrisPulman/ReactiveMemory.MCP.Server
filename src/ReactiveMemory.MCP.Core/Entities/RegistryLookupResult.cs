@@ -4,7 +4,7 @@
 namespace ReactiveMemory.MCP.Core.Entities;
 
 /// <summary>Lookup result from the entity registry.</summary>
-/// <param name="Name">The Name value.</param>
-/// <param name="Type">The Type value.</param>
-/// <param name="Found">The Found value.</param>
+/// <param name = "Name">The Name value.</param>
+/// <param name = "Type">The Type value.</param>
+/// <param name = "Found">The Found value.</param>
 public sealed record RegistryLookupResult(string Name, string Type, bool Found);

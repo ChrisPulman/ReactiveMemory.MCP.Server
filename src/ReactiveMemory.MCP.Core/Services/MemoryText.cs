@@ -9,7 +9,7 @@ internal static class MemoryText
     /// <summary>Normalizes a knowledge-graph predicate.</summary>
     /// <param name="predicate">The predicate to normalize.</param>
     /// <returns>The normalized predicate.</returns>
-    public static string NormalizePredicate(string predicate)
+    internal static string NormalizePredicate(string predicate)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(predicate);
         return predicate.ToLowerInvariant().Replace(" ", "_", StringComparison.Ordinal);

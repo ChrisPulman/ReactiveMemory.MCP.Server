@@ -14,6 +14,9 @@ namespace ReactiveMemory.MCP.Tests;
 /// <summary>Provides LocalEmbeddingProviderTests behavior.</summary>
 public class LocalEmbeddingProviderTests
 {
+    /// <summary>Shared fixture value for FakeOnnx.</summary>
+    private const string FakeOnnx = "FakeOnnx";
+
     /// <summary>Embedding dimensionality exposed by the primary fake provider.</summary>
     private const int FakeEmbeddingDimensions = 3;
 
@@ -37,45 +40,54 @@ public class LocalEmbeddingProviderTests
     [Test]
     public async Task Factory_Uses_Deterministic_Hash_Fallback_By_Default()
     {
-        var provider = LocalModelEmbeddingProviderFactory.Create(new ReactiveMemoryOptions(), new FakeLocalModelRuntime(null));
+        var provider = LocalModelEmbeddingProviderFactory.Create(new(), new FakeLocalModelRuntime(null));
 
         await Assert.That(provider.ProviderId).IsEqualTo("Hash");
         await Assert.That(provider.Version).IsEqualTo(1);
         await Assert.That(provider.Dimensions).IsEqualTo(SimpleTextEmbeddingService.VectorDimensions);
     }
 
-    /// <summary>Executes the Factory_Uses_Configured_Local_Runtime_When_Enabled_And_Dimensions_Match operation.</summary>
+    /// <summary>
+    /// Executes the Factory_Uses_Configured_Local_Runtime_When_Enabled_And_Dimensions_Match operation.
+    /// </summary>
     /// <returns>The operation result.</returns>
     [Test]
     public async Task Factory_Uses_Configured_Local_Runtime_When_Enabled_And_Dimensions_Match()
     {
-        var localProvider = new StrictDimensionEmbeddingProvider("FakeOnnx", version: 7, dimensions: 3);
+        var localProvider = new StrictDimensionEmbeddingProvider(FakeOnnx, version: 7, dimensions: 3);
         var options = new ReactiveMemoryOptions();
         options.LocalModel.Enabled = true;
         options.LocalModel.EmbeddingProvider = "Onnx";
         options.LocalModel.ExpectedEmbeddingDimensions = FakeEmbeddingDimensions;
 
-        var provider = LocalModelEmbeddingProviderFactory.Create(options, new FakeLocalModelRuntime(localProvider));
+        var provider = LocalModelEmbeddingProviderFactory.Create(
+            options,
+            new FakeLocalModelRuntime(localProvider));
 
-        await Assert.That(provider.ProviderId).IsEqualTo("FakeOnnx");
+        await Assert.That(provider.ProviderId).IsEqualTo(FakeOnnx);
         await Assert.That(provider.Version).IsEqualTo(FakeProviderVersion);
         await Assert.That(provider.Dimensions).IsEqualTo(FakeEmbeddingDimensions);
         await Assert.That(provider.Embed("configured local embeddings").Count).IsEqualTo(FakeEmbeddingDimensions);
     }
 
-    /// <summary>Executes the Factory_Falls_Back_When_Configured_Local_Runtime_Dimensions_Do_Not_Match_Expected_Value operation.</summary>
+    /// <summary>
+    /// Executes the Factory_Falls_Back_When_Configured_Local_Runtime_Dimensions_Do_Not_Match_Expected_Value
+    /// operation.
+    /// </summary>
     /// <returns>The operation result.</returns>
     [Test]
     public async Task Factory_Falls_Back_When_Configured_Local_Runtime_Dimensions_Do_Not_Match_Expected_Value()
     {
-        var localProvider = new StrictDimensionEmbeddingProvider("FakeOnnx", version: 7, dimensions: 3);
+        var localProvider = new StrictDimensionEmbeddingProvider(FakeOnnx, version: 7, dimensions: 3);
         var options = new ReactiveMemoryOptions();
         options.LocalModel.Enabled = true;
         options.LocalModel.EmbeddingProvider = "Onnx";
         options.LocalModel.ExpectedEmbeddingDimensions = DefaultOnnxEmbeddingDimensions;
         options.LocalModel.AllowCpuFallback = true;
 
-        var provider = LocalModelEmbeddingProviderFactory.Create(options, new FakeLocalModelRuntime(localProvider));
+        var provider = LocalModelEmbeddingProviderFactory.Create(
+            options,
+            new FakeLocalModelRuntime(localProvider));
 
         await Assert.That(provider.ProviderId).IsEqualTo("Hash");
         await Assert.That(provider.Version).IsEqualTo(1);
@@ -87,7 +99,7 @@ public class LocalEmbeddingProviderTests
     [Test]
     public async Task Dependency_Injection_Uses_Preconfigured_Local_Runtime_When_Enabled()
     {
-        var localProvider = new StrictDimensionEmbeddingProvider("FakeOnnx", version: 3, dimensions: 4);
+        var localProvider = new StrictDimensionEmbeddingProvider(FakeOnnx, version: 3, dimensions: 4);
         var options = new ReactiveMemoryOptions
         {
             CorePath = Path.Combine(Path.GetTempPath(), "reactive-memory-di", Guid.NewGuid().ToString("N")),
@@ -103,33 +115,42 @@ public class LocalEmbeddingProviderTests
         await using var provider = services.BuildServiceProvider();
 
         var selected = provider.GetRequiredService<IEmbeddingProvider>();
-        await Assert.That(selected.ProviderId).IsEqualTo("FakeOnnx");
+        await Assert.That(selected.ProviderId).IsEqualTo(FakeOnnx);
         await Assert.That(selected.Version).IsEqualTo(RegisteredProviderVersion);
         await Assert.That(selected.Dimensions).IsEqualTo(RegisteredEmbeddingDimensions);
     }
 
-    /// <summary>Executes the Vector_Store_Stamps_Embedding_Profile_And_Reembeds_Incompatible_Stored_Vectors_For_Search operation.</summary>
+    /// <summary>
+    /// Executes the Vector_Store_Stamps_Embedding_Profile_And_Reembeds_Incompatible_Stored_Vectors_For_Search
+    /// operation.
+    /// </summary>
     /// <returns>The operation result.</returns>
     [Test]
     public async Task Vector_Store_Stamps_Embedding_Profile_And_Reembeds_Incompatible_Stored_Vectors_For_Search()
     {
-        var rootPath = Path.Combine(Path.GetTempPath(), "reactive-memory-local-embedding", Guid.NewGuid().ToString("N"));
+        var rootPath = Path.Combine(
+            Path.GetTempPath(),
+            "reactive-memory-local-embedding",
+            Guid.NewGuid().ToString("N"));
         var filePath = Path.Combine(rootPath, "entries.vectors.json");
         var metadata = new Dictionary<string, string?> { ["sector"] = "project", ["vault"] = "backend" };
 
-        var hashStore = new JsonVectorStore(filePath, new SimpleTextEmbeddingProvider());
+        using var hashStore = new JsonVectorStore(filePath, new SimpleTextEmbeddingProvider());
         await hashStore.InitializeAsync();
-        await hashStore.UpsertAsync(new VectorRecord("1", "JWT authentication tokens for API", metadata));
+        await hashStore.UpsertAsync(new("1", "JWT authentication tokens for API", metadata));
         var persisted = (await hashStore.GetAllAsync()).Single();
         await Assert.That(persisted.EmbeddingProviderId).IsEqualTo("Hash");
         await Assert.That(persisted.EmbeddingVersion).IsEqualTo(1);
         await Assert.That(persisted.EmbeddingDimensions).IsEqualTo(SimpleTextEmbeddingService.VectorDimensions);
 
-        var localProvider = new StrictDimensionEmbeddingProvider("FakeOnnx", version: 2, dimensions: 3);
-        var localStore = new JsonVectorStore(filePath, localProvider);
+        var localProvider = new StrictDimensionEmbeddingProvider(FakeOnnx, version: 2, dimensions: 3);
+        using var localStore = new JsonVectorStore(filePath, localProvider);
         await localStore.InitializeAsync();
 
-        var result = await localStore.QueryAsync("authentication tokens", VectorQueryLimit, new Dictionary<string, string?> { ["sector"] = "project" });
+        var result = await localStore.QueryAsync(
+            "authentication tokens",
+            VectorQueryLimit,
+            new Dictionary<string, string?> { ["sector"] = "project" });
 
         await Assert.That(result.Hits.Count).IsEqualTo(1);
         await Assert.That(result.Hits[0].Id).IsEqualTo("1");
@@ -175,7 +196,10 @@ public class LocalEmbeddingProviderTests
     /// <param name="providerId">The provider identifier.</param>
     /// <param name="version">The provider version.</param>
     /// <param name="dimensions">The embedding dimensions.</param>
-    private sealed class StrictDimensionEmbeddingProvider(string providerId, int version, int dimensions) : IEmbeddingProvider
+    private sealed class StrictDimensionEmbeddingProvider(
+        string providerId,
+        int version,
+        int dimensions) : IEmbeddingProvider
     {
         /// <summary>Gets or sets the EmbeddedTexts value.</summary>
         public List<string> EmbeddedTexts { get; } = [];
@@ -195,7 +219,7 @@ public class LocalEmbeddingProviderTests
         public IReadOnlyList<double> Embed(string text)
         {
             EmbeddedTexts.Add(text);
-            return Enumerable.Range(0, Dimensions).Select(index => index == 0 ? 1.0 : 0.0).ToArray();
+            return Enumerable.Range(0, Dimensions).Select(static index => index == 0 ? 1.0 : 0.0).ToArray();
         }
 
         /// <summary>Executes the Similarity operation.</summary>
@@ -206,7 +230,8 @@ public class LocalEmbeddingProviderTests
         {
             if (left.Count != Dimensions || right.Count != Dimensions)
             {
-                throw new InvalidOperationException($"Expected {Dimensions}-dimension vectors but received {left.Count} and {right.Count}.");
+                var message = $"Expected {Dimensions}-dimension vectors but received {left.Count} and {right.Count}.";
+                throw new InvalidOperationException(message);
             }
 
             return 1.0;

@@ -1,6 +1,7 @@
 // Copyright (c) 2022-2026 Chris Pulman. All rights reserved.
 // Chris Pulman licenses this file to you under the MIT license.
 // See the LICENSE file in the project root for full license information.
+using System.Text.Json;
 using ReactiveMemory.MCP.Core.Mining;
 using ReactiveMemory.MCP.Server.Tools;
 
@@ -9,6 +10,9 @@ namespace ReactiveMemory.MCP.Tests;
 /// <summary>Provides ProjectCatalogServiceTests behavior.</summary>
 public sealed class ProjectCatalogServiceTests
 {
+    /// <summary>Shared fixture value for project.</summary>
+    private const string Project = "project";
+
     /// <summary>Number of repeated source lines in catalog fixtures.</summary>
     private const int CatalogFixtureLineCount = 20;
 
@@ -28,7 +32,7 @@ public sealed class ProjectCatalogServiceTests
     private static readonly VaultDefinition DefaultVault = new("source", "Project source", ["source"]);
 
     /// <summary>Stores test state.</summary>
-    private static readonly System.Text.Json.JsonSerializerOptions JsonOptions = new(System.Text.Json.JsonSerializerDefaults.Web);
+    private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
 
     /// <summary>Executes the Catalog_Service_Completes_Incremental_Background_Job operation.</summary>
     /// <returns>The operation result.</returns>
@@ -36,17 +40,21 @@ public sealed class ProjectCatalogServiceTests
     public async Task Catalog_Service_Completes_Incremental_Background_Job()
     {
         var harness = await TestHarness.CreateAsync();
-        var projectRoot = Path.Combine(harness.RootPath, "project");
+        var projectRoot = Path.Combine(harness.RootPath, Project);
         _ = Directory.CreateDirectory(projectRoot);
         await File.WriteAllTextAsync(
             Path.Combine(projectRoot, "source.txt"),
-            string.Join(Environment.NewLine, Enumerable.Repeat("source project context for agents", CatalogFixtureLineCount)));
+            string.Join(
+                Environment.NewLine,
+                Enumerable.Repeat(
+                "source project context for agents",
+                CatalogFixtureLineCount)));
         using var catalog = new ProjectCatalogService(harness.Service);
         await catalog.StartAsync(CancellationToken.None);
 
-        var enqueue = catalog.TryEnqueue(new ProjectCatalogRequest(projectRoot, "project", [DefaultVault]));
+        var enqueue = catalog.TryEnqueue(new(projectRoot, Project, [DefaultVault]));
         var completed = await WaitForTerminalJobAsync(catalog, enqueue.JobId);
-        var second = catalog.TryEnqueue(new ProjectCatalogRequest(projectRoot, "project", [DefaultVault]));
+        var second = catalog.TryEnqueue(new(projectRoot, Project, [DefaultVault]));
         var incremental = await WaitForTerminalJobAsync(catalog, second.JobId);
 
         await Assert.That(enqueue.Accepted).IsTrue();
@@ -63,8 +71,10 @@ public sealed class ProjectCatalogServiceTests
     public async Task Catalog_Service_Rejects_When_Bounded_Queue_Is_Full()
     {
         var harness = await TestHarness.CreateAsync();
-        using var catalog = new ProjectCatalogService(harness.Service, new ProjectCatalogOptions { QueueCapacity = 1 });
-        var request = new ProjectCatalogRequest(harness.RootPath, "project", [DefaultVault]);
+        using var catalog = new ProjectCatalogService(
+            harness.Service,
+            new ProjectCatalogOptions { QueueCapacity = 1 });
+        var request = new ProjectCatalogRequest(harness.RootPath, Project, [DefaultVault]);
 
         var first = catalog.TryEnqueue(request);
         var rejected = catalog.TryEnqueue(request);
@@ -81,7 +91,7 @@ public sealed class ProjectCatalogServiceTests
     {
         var harness = await TestHarness.CreateAsync();
         using var catalog = new ProjectCatalogService(harness.Service);
-        var enqueue = catalog.TryEnqueue(new ProjectCatalogRequest(harness.RootPath, "project", [DefaultVault]));
+        var enqueue = catalog.TryEnqueue(new(harness.RootPath, Project, [DefaultVault]));
 
         var cancelled = catalog.Cancel(enqueue.JobId);
         await catalog.StartAsync(CancellationToken.None);
@@ -100,10 +110,16 @@ public sealed class ProjectCatalogServiceTests
         var harness = await TestHarness.CreateAsync();
         var projectRoot = Path.Combine(harness.RootPath, "large-project");
         _ = Directory.CreateDirectory(projectRoot);
-        await File.WriteAllTextAsync(Path.Combine(projectRoot, "large.txt"), new string('a', LargeFixtureSizeBytes));
+        await File.WriteAllTextAsync(
+            Path.Combine(
+            projectRoot,
+            "large.txt"),
+            new string(
+            'a',
+            LargeFixtureSizeBytes));
         using var catalog = new ProjectCatalogService(harness.Service);
         await catalog.StartAsync(CancellationToken.None);
-        var request = new ProjectCatalogRequest(projectRoot, "project", [DefaultVault])
+        var request = new ProjectCatalogRequest(projectRoot, Project, [DefaultVault])
         {
             MaxFileSizeBytes = MaximumFixtureFileSizeBytes,
             Timeout = TimeSpan.FromMilliseconds(1),
@@ -164,26 +180,36 @@ public sealed class ProjectCatalogServiceTests
         await Assert.That(cancelled.RootElement.GetProperty("success").GetBoolean()).IsTrue();
     }
 
-    /// <summary>Executes the Catalog_Service_Loads_Config_In_Background_And_Bounds_Completed_Status_Retention operation.</summary>
+    /// <summary>
+    /// Executes the Catalog_Service_Loads_Config_In_Background_And_Bounds_Completed_Status_Retention operation.
+    /// </summary>
     /// <returns>The operation result.</returns>
     [Test]
     public async Task Catalog_Service_Loads_Config_In_Background_And_Bounds_Completed_Status_Retention()
     {
+        const string ConfiguredProject = "configured-project";
+
         var harness = await TestHarness.CreateAsync();
-        var projectRoot = Path.Combine(harness.RootPath, "configured-project");
+        var projectRoot = Path.Combine(harness.RootPath, ConfiguredProject);
         _ = Directory.CreateDirectory(projectRoot);
         await File.WriteAllTextAsync(
             Path.Combine(projectRoot, "source.txt"),
-            string.Join(Environment.NewLine, Enumerable.Repeat("source configuration context", CatalogFixtureLineCount)));
+            string.Join(
+                Environment.NewLine,
+                Enumerable.Repeat(
+                "source configuration context",
+                CatalogFixtureLineCount)));
         var configPath = Path.Combine(projectRoot, "mining.json");
-        var config = new MiningProjectConfig("configured-project", [DefaultVault]);
+        var config = new MiningProjectConfig(ConfiguredProject, [DefaultVault]);
         await File.WriteAllTextAsync(configPath, System.Text.Json.JsonSerializer.Serialize(config, JsonOptions));
-        using var catalog = new ProjectCatalogService(harness.Service, new ProjectCatalogOptions { MaxRetainedJobs = 1 });
+        using var catalog = new ProjectCatalogService(
+            harness.Service,
+            new ProjectCatalogOptions { MaxRetainedJobs = 1 });
         await catalog.StartAsync(CancellationToken.None);
 
-        var configured = catalog.TryEnqueue(new ProjectCatalogRequest(projectRoot, configPath));
+        var configured = catalog.TryEnqueue(new(projectRoot, configPath));
         var configuredJob = await WaitForTerminalJobAsync(catalog, configured.JobId);
-        var next = catalog.TryEnqueue(new ProjectCatalogRequest(projectRoot, "configured-project", [DefaultVault]));
+        var next = catalog.TryEnqueue(new(projectRoot, ConfiguredProject, [DefaultVault]));
 
         await Assert.That(configuredJob.State).IsEqualTo(ProjectCatalogJobState.Completed);
         await Assert.That(configuredJob.MinedChunkCount).IsGreaterThanOrEqualTo(1);
@@ -201,14 +227,18 @@ public sealed class ProjectCatalogServiceTests
         Guid jobId)
     {
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(CatalogWaitTimeoutSeconds));
+        using var timer = new PeriodicTimer(TimeSpan.FromMilliseconds(CatalogPollDelayMilliseconds));
         while (!timeout.IsCancellationRequested)
         {
-            if (catalog.TryGetJob(jobId, out var job) && job is not null && job.State is not ProjectCatalogJobState.Queued and not ProjectCatalogJobState.Running)
+            if (catalog.TryGetJob(
+                jobId,
+                out var job) && job is not null
+                && job.State is not ProjectCatalogJobState.Queued and not ProjectCatalogJobState.Running)
             {
                 return job;
             }
 
-            await Task.Delay(CatalogPollDelayMilliseconds, timeout.Token);
+            _ = await timer.WaitForNextTickAsync(timeout.Token);
         }
 
         throw new TimeoutException("The catalog job did not reach a terminal state.");

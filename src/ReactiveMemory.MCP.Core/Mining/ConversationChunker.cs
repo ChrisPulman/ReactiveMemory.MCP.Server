@@ -9,13 +9,21 @@ public static class ConversationChunker
     /// <summary>Number of transcript lines placed in each fallback chunk.</summary>
     private const int LinesPerChunk = 25;
 
-    /// <summary>Divides the specified transcript into logical chunks based on conversational structure, paragraphs, or line count.</summary>
-    /// <remarks>The method attempts to split the transcript by conversational exchanges, paragraphs, or fixed
-    /// line counts, depending on the transcript's structure. Chunks shorter than 30 characters are excluded from the
-    /// result.</remarks>
-    /// <param name="transcript">The transcript text to be chunked. Cannot be null, empty, or consist only of white-space characters.</param>
-    /// <returns>A read-only list of strings, each representing a chunked segment of the transcript. The list is empty if the
-    /// transcript does not contain any sufficiently long segments.</returns>
+    /// <summary>
+    /// Divides the specified transcript into logical chunks based on conversational structure, paragraphs, or line
+    /// count.
+    /// </summary>
+    /// <remarks>
+    /// The method attempts to split the transcript by conversational exchanges, paragraphs, or fixed line counts,
+    /// depending on the transcript's structure. Chunks shorter than 30 characters are excluded from the result.
+    /// </remarks>
+    /// <param name = "transcript">
+    /// The transcript text to be chunked. Cannot be null, empty, or consist only of white-space characters.
+    /// </param>
+    /// <returns>
+    /// A read-only list of strings, each representing a chunked segment of the transcript. The list is empty if the
+    /// transcript does not contain any sufficiently long segments.
+    /// </returns>
     public static IReadOnlyList<string> Chunk(string transcript)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(transcript);
@@ -25,7 +33,12 @@ public static class ConversationChunker
             return ChunkExchanges(lines);
         }
 
-        var paragraphs = transcript.Split([Environment.NewLine + Environment.NewLine, "\n\n"], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        var paragraphs =
+            transcript.Split(
+            [Environment.NewLine +
+            Environment.NewLine, "\n\n"],
+            StringSplitOptions.RemoveEmptyEntries |
+            StringSplitOptions.TrimEntries);
         if (paragraphs.Length > 1)
         {
             return paragraphs.Where(static item => item.Length >= 30).ToList();
@@ -51,7 +64,7 @@ public static class ConversationChunker
 
     /// <summary>Documents the ChunkExchanges member.</summary>
     /// <returns>The operation result.</returns>
-    /// <param name="lines">The lines value.</param>
+    /// <param name = "lines">The lines value.</param>
     private static List<string> ChunkExchanges(string[] lines)
     {
         var result = new List<string>();
@@ -75,14 +88,16 @@ public static class ConversationChunker
     }
 
     /// <summary>Documents the AddChunk member.</summary>
-    /// <param name="result">The result value.</param>
-    /// <param name="current">The current value.</param>
+    /// <param name = "result">The result value.</param>
+    /// <param name = "current">The current value.</param>
     private static void AddChunk(List<string> result, List<string> current)
     {
         var chunk = string.Join(Environment.NewLine, current).Trim();
-        if (chunk.Length >= 30)
+        if (chunk.Length < 30)
         {
-            result.Add(chunk);
+            return;
         }
+
+        result.Add(chunk);
     }
 }

@@ -4,7 +4,7 @@
 namespace ReactiveMemory.MCP.Core.Models;
 
 /// <summary>Upsert result for a vector record.</summary>
-/// <param name="Created">The Created value.</param>
-/// <param name="Record">The Record value.</param>
-/// <param name="Reason">The Reason value.</param>
+/// <param name = "Created">The Created value.</param>
+/// <param name = "Record">The Record value.</param>
+/// <param name = "Reason">The Reason value.</param>
 public sealed record UpsertVectorRecordResult(bool Created, VectorRecord Record, string? Reason = null);

@@ -16,7 +16,10 @@ public class RepositoryDocumentationTests
         var root = FindRepositoryRoot();
         var readme = await File.ReadAllTextAsync(Path.Combine(root, "README.md"));
         var skill = await File.ReadAllTextAsync(Path.Combine(root, "skills", "reactive-memory", "SKILL.md"));
-        using var metadata = JsonDocument.Parse(await File.ReadAllTextAsync(Path.Combine(root, ".mcp", "server.json")));
+        using var metadata = JsonDocument.Parse(await File.ReadAllTextAsync(Path.Combine(
+            root,
+            ".mcp",
+            "server.json")));
         var metadataDescription = metadata.RootElement.GetProperty("description").GetString();
 
         foreach (var toolName in new[]
@@ -37,8 +40,12 @@ public class RepositoryDocumentationTests
             await Assert.That(skill).Contains(toolName);
         }
 
-        await Assert.That(readme).Contains("NPU is used by ReactiveMemory as an optional support model, not as the main agent runtime");
-        await Assert.That(skill).Contains("NPU is used by ReactiveMemory as an optional support model, not as the main agent runtime");
+        await Assert.That(readme)
+            .Contains("NPU is used by ReactiveMemory as an optional support model, not as the main " +
+            "agent runtime");
+        await Assert.That(skill)
+            .Contains("NPU is used by ReactiveMemory as an optional support model, not as the main " +
+            "agent runtime");
         await Assert.That(metadataDescription).Contains("optional local model/NPU");
         await Assert.That(metadataDescription).Contains("managed memory");
     }
