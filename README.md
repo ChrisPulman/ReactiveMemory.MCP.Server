@@ -6,22 +6,19 @@
   <img src="Images/reactive-memory-logo.png" style="width:25%;" />
 </div>
 
-ReactiveMemory MCP Server gives AI assistants a persistent, queryable, locally-stored memory system backed by vector search, a temporal knowledge graph, and a vault-structured content store. 
-It is designed to be the durable external memory layer for agents, copilots, and AI workflows that need to remember, reason over, and navigate accumulated knowledge across sessions.
+ReactiveMemory MCP Server gives AI assistants persistent memory backed by vector search, a temporal knowledge graph, and a vault-structured store. Run it locally over stdio, or [connect multiple computers to one shared instance over the LAN](#share-a-memory-core-across-computers).
 
 It runs on .NET 10 and uses the MCP C# SDK. The server tool requires the .NET 10 ASP.NET Core Runtime on the host. Install a .NET SDK for `dnx`.
 
 ## Quick Install
 
-Click to install in your preferred environment:
+These links configure a local stdio server. For clients that should share memories across computers, follow the [LAN setup](#share-a-memory-core-across-computers).
 
 [![VS Code - Install Reactive Memory MCP](https://img.shields.io/badge/VS_Code-Install_ReactiveMemory_MCP-0098FF?style=flat-square&logo=visualstudiocode&logoColor=white)](https://vscode.dev/redirect/mcp/install?name=reactivememory-mcp-server&config=%7B%22type%22%3A%22stdio%22%2C%22command%22%3A%22dnx%22%2C%22args%22%3A%5B%22CP.ReactiveMemory.Mcp.Server%401.*%22%2C%22--yes%22%5D%7D)
 [![VS Code Insiders - Install Reactive Memory MCP](https://img.shields.io/badge/VS_Code_Insiders-Install_ReactiveMemory_MCP-24bfa5?style=flat-square&logo=visualstudiocode&logoColor=white)](https://insiders.vscode.dev/redirect/mcp/install?name=reactivememory-mcp-server&config=%7B%22type%22%3A%22stdio%22%2C%22command%22%3A%22dnx%22%2C%22args%22%3A%5B%22CP.ReactiveMemory.Mcp.Server%401.*%22%2C%22--yes%22%5D%7D&quality=insiders)
 [![Visual Studio - Install Reactive Memory MCP](https://img.shields.io/badge/Visual_Studio-Install_ReactiveMemory_MCP-5C2D91?style=flat-square&logo=visualstudio&logoColor=white)](https://vs-open.link/mcp-install?%7B%22name%22%3A%22CP.ReactiveMemory.Mcp.Server%22%2C%22type%22%3A%22stdio%22%2C%22command%22%3A%22dnx%22%2C%22args%22%3A%5B%22CP.ReactiveMemory.Mcp.Server%401.*%22%2C%22--yes%22%5D%7D)
 
-Note:
-- These install links are prepared for the intended NuGet package identity `CP.ReactiveMemory.Mcp.Server`.
-- If the latest package has not been published yet, use the manual source-build configuration below.
+The links install `CP.ReactiveMemory.Mcp.Server` from NuGet. For a source checkout, see [manual configuration](#manual-configuration-from-source).
 
 Manual MCP configuration using NuGet:
 
@@ -56,11 +53,13 @@ Call reactivememory_status, then react to this prompt with reactivememory_react_
 
 ## Share a memory core across computers
 
-Run one ReactiveMemory server on a LAN computer and point each MCP client at its Streamable HTTP endpoint. All connected agents can read and write the same drawers, relays, diaries, and knowledge graph across projects. Use a consistent sector per project and pass an agent name for prompt reactions, managed writes, and diaries.
+ReactiveMemory 1.2.0 adds authenticated MCP Streamable HTTP. Run the server once on a computer reachable from your LAN. Point every client, including clients running on the host, at the same `https://memory.example.internal:7443/mcp` URL. Only the host needs ReactiveMemory installed. Drawers, relays, diaries, tunnels, and facts are stored on the host and are available to every connected agent.
 
-1. Choose a DNS name for the host, such as `memory.example.internal`. Configure a TLS certificate for that name that the clients trust, and allow inbound TCP traffic on the chosen port from your LAN.
-2. Generate a key from at least 32 random bytes and provision it securely on the host and each client. Everyone with the key has shared-core access, including the ability to update and delete memories. Use network mode for a single trusted group.
-3. Start the server on the host. This PowerShell example assumes `REACTIVEMEMORY_LAN_TOKEN` and `REACTIVEMEMORY_CERT_PASSWORD` were supplied by your secret store.
+### Start the server on the host
+
+1. Choose a DNS name or fixed IP address that resolves to the host from every client. Use a TLS certificate that covers that name or address and is trusted by the clients. Allow inbound traffic on TCP port `7443` from the LAN.
+2. Provision a shared bearer key on the host and clients. Generate it from at least 32 random bytes. The server requires a key of at least 32 characters. Holders can read, write, and delete shared memories, so give the key only to your trusted group.
+3. Run the following PowerShell commands on the host. Supply `REACTIVEMEMORY_LAN_TOKEN` and `REACTIVEMEMORY_CERT_PASSWORD` through the host's secret store or process environment first. Replace the example DNS name in `AllowedHosts` and the path to the `.pfx` certificate.
 
    ```powershell
    $env:ReactiveMemoryServer__ApiKey = $env:REACTIVEMEMORY_LAN_TOKEN
@@ -71,19 +70,41 @@ Run one ReactiveMemory server on a LAN computer and point each MCP client at its
    dnx CP.ReactiveMemory.Mcp.Server@1.2.0 --yes -- --transport http
    ```
 
-4. Set each client's MCP URL to `https://memory.example.internal:7443/mcp` and configure the key as an `Authorization: Bearer` header. For Codex, set `REACTIVEMEMORY_LAN_TOKEN` in the client environment and add this to `config.toml`.
+   To run from a source checkout, use the same environment and start the server from the repository root.
 
-   ```toml
-   [mcp_servers.reactivememory]
-   url = "https://memory.example.internal:7443/mcp"
-   bearer_token_env_var = "REACTIVEMEMORY_LAN_TOKEN"
+   ```powershell
+   dotnet run --project src/ReactiveMemory.MCP.Server/CP.ReactiveMemory.MCP.Server.csproj -- --transport http
    ```
 
-For a TLS reverse proxy on the same host, bind ReactiveMemory to `http://127.0.0.1:7443` and preserve the advertised hostname and `Authorization` header when forwarding `/mcp`. `AllowedHosts` accepts exact hostnames separated by semicolons. The server requires HTTPS for connections from other computers.
+For a TLS reverse proxy on the same host, set `ASPNETCORE_URLS` to `http://127.0.0.1:7443` for ReactiveMemory, then have the proxy present HTTPS to clients. Forward `/mcp` while preserving the advertised hostname and `Authorization` header. `AllowedHosts` accepts exact hostnames or IP addresses separated by semicolons. Connections from other computers require HTTPS at the client-facing endpoint. [Kestrel endpoint configuration](https://learn.microsoft.com/aspnet/core/fundamentals/servers/kestrel/endpoints)
 
-By default, the host uses `~/.reactivememory` for storage. Point all agents, including those on the host computer, at the shared endpoint. Give a local stdio instance its own storage directories if it runs alongside the shared server. Set `ReactiveMemory__CorePath`, `ReactiveMemory__WalRootPath`, and `ReactiveMemory__HookStatePath` to select directories on the host's local disk. Keep each core under one running server, using its host disk as the source of truth.
+### Connect each computer
 
-The HTTP endpoint exposes the shared memory tools. Run project cataloging, legacy index migration, and local hook maintenance through stdio on the machine that has the relevant files. To use the same directories for maintenance, stop the network server first. Stdio remains the default transport when starting the tool without a transport argument.
+Add an MCP server using **Streamable HTTP**, your host's `/mcp` URL, and `Authorization: Bearer <key>`. Supply the shared key through each client's secret configuration. Stop or disable any local stdio entry for this server on clients that should use the shared core.
+
+For Codex, set `REACTIVEMEMORY_LAN_TOKEN` in the environment where Codex starts. Add this entry to `config.toml`, then reload the client. [Codex MCP configuration](https://developers.openai.com/codex/mcp)
+
+```toml
+[mcp_servers.reactivememory]
+url = "https://memory.example.internal:7443/mcp"
+bearer_token_env_var = "REACTIVEMEMORY_LAN_TOKEN"
+```
+
+In VS Code's editor-managed MCP configuration, use `type: "http"`, the same `url`, and a `headers` entry for `Authorization`. Supply the token through an editor input or another credential mechanism supported by your client. [VS Code MCP configuration reference](https://code.visualstudio.com/docs/agents/reference/mcp-configuration)
+
+### Verify clients share one core
+
+1. Call `reactivememory_status` from each computer to confirm that the client can reach the host.
+2. On the first computer, use `reactivememory_add_drawer` to file a short test message in sector `shared-setup`, vault `verification`. Copy the returned `drawerId`.
+3. On the second computer, call `reactivememory_get_drawer` with that `drawerId`. Seeing the first client's test message confirms that both computers use the same core.
+
+If the connection fails, check host reachability, the TCP port, and certificate trust first. A `401` indicates a missing or incorrect bearer key. If the host rejects the request with `400`, check that the hostname in the URL is listed in `AllowedHosts`. A `403` can indicate unencrypted remote HTTP or an unapproved `Origin` header.
+
+### Use and maintain the shared core
+
+Use a consistent sector per project and pass a stable agent name for prompt reactions, managed writes, and diaries. Storage defaults to `~/.reactivememory` under the account running the server. Set `ReactiveMemory__CorePath`, `ReactiveMemory__WalRootPath`, and `ReactiveMemory__HookStatePath` to choose directories on the host's local disk. Give each set of storage directories a single running server owner. Any separate stdio instance needs its own directories while the shared server is running.
+
+Project cataloging, reconnect, legacy index migration, hook maintenance, and standalone local model diagnostics are available through stdio on the relevant computer. Stop the HTTP server first if stdio maintenance needs to open the same directories. Catalog jobs read paths from the machine running the catalog, so file memories from a remote project into the shared core with `reactivememory_memory_add` or `reactivememory_add_drawer`.
 
 ## What ReactiveMemory helps with
 
@@ -155,7 +176,7 @@ When this server is active, agents should follow the **ReactiveMemory Protocol**
 6. Use `reactivememory_list_sectors`, `reactivememory_list_vaults`, `reactivememory_get_taxonomy`, `reactivememory_traverse`, `reactivememory_find_tunnels`, `reactivememory_create_tunnel`, and `reactivememory_follow_tunnels` for discovery and navigation.
 7. Call `reactivememory_check_duplicate` before storing repeated content when deduplication accuracy matters.
 8. Use `reactivememory_entities_lookup` and `reactivememory_entities_list` to inspect people/projects learned from prompt reactions.
-9. Use `reactivememory_hook_settings`, `reactivememory_memories_filed_away`, and `reactivememory_reconnect` when operating with automated checkpointing or external store changes.
+9. In stdio mode, use `reactivememory_hook_settings`, `reactivememory_memories_filed_away`, and `reactivememory_reconnect` for automated checkpointing or external store changes.
 
 ## Codex and agent skill
 
@@ -180,6 +201,12 @@ Copy-Item -Path "$source\*" -Destination $target -Recurse -Force
 Agents that support repository-local skills can use the file directly. Agents that do not support skills can still follow the workflow in `SKILL.md` as their memory protocol.
 
 ## Available MCP tools
+
+The shared HTTP endpoint exposes memory, search, graph, diary, and entity tools. The following host maintenance tools are available in stdio mode.
+
+- Project cataloging uses `reactivememory_catalog_project`, `reactivememory_catalog_status`, and `reactivememory_catalog_cancel`.
+- Store maintenance uses `reactivememory_reconnect`, `reactivememory_migrate_legacy_storage`, `reactivememory_hook_settings`, and `reactivememory_memories_filed_away`.
+- Standalone local model diagnostics use `reactivememory_local_model_status`.
 
 ### Core & taxonomy
 
@@ -726,7 +753,7 @@ src/
 
 ## Configuration
 
-The server stores all data under `~/.reactivememory/` by default. No environment variables or connection strings are required.
+The server stores all data under `~/.reactivememory/` by default. Stdio can start with the default configuration. For network credentials and TLS, see [LAN setup](#share-a-memory-core-across-computers).
 
 | Path | Purpose |
 |------|---------|
@@ -735,7 +762,7 @@ The server stores all data under `~/.reactivememory/` by default. No environment
 | `~/.reactivememory/hook_state/` | Hook settings and latest checkpoint acknowledgement state |
 | `~/.reactivememory/wal/write_log.jsonl` | Append-only audit log of all mutations |
 
-Configuration can be overridden by providing a `ReactiveMemoryOptions` instance when constructing `ReactiveMemoryService` programmatically.
+Both server transports read storage and local model options from the `ReactiveMemory` configuration section. For example, `ReactiveMemory__CorePath` selects the core directory and `ReactiveMemory__LocalModel__ModelDirectory` selects the model directory. Library callers can pass a `ReactiveMemoryOptions` instance to the service.
 
 ### Optional local model/NPU runtime
 
@@ -806,7 +833,7 @@ Use model files that match your runtime adapter. Examples:
 
 #### Enable local model support in a source/custom host
 
-The packaged stdio server calls `AddReactiveMemory()` with defaults. For NPU-backed inference, create a small source/custom host that supplies options and registers an offline runtime adapter.
+The packaged server starts with deterministic hash embeddings by default. For NPU-backed inference, create a small source/custom host that supplies options and registers an offline runtime adapter.
 
 ```csharp
 using Microsoft.Extensions.DependencyInjection;
