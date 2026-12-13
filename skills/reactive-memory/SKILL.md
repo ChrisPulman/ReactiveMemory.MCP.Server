@@ -1,6 +1,6 @@
 ---
 name: reactive-memory
-description: "Use the Reactive Memory MCP server as a compact durable memory layer: search first, file memories into sectors/vaults/drawers, and recall prior project decisions efficiently."
+description: "Use ReactiveMemory MCP for durable cross-agent and cross-project memory. Search before writing, file concise memories, and share one authenticated core across computers when needed."
 ---
 
 # Reactive Memory MCP Usage
@@ -9,7 +9,7 @@ Use this skill when a task depends on persistent project memory, prior decisions
 
 ## Operating Model
 
-Reactive Memory is a local durable memory core:
+ReactiveMemory stores one durable memory core on the computer running the server. Local stdio is the default. ReactiveMemory 1.2.0 and later can serve that same core over authenticated Streamable HTTP to multiple computers on a LAN.
 
 - Core: the root storage instance containing drawers, vectors, relays, tunnels, and the temporal knowledge graph.
 - Sector: a top-level domain or project area, such as `api`, `build`, `docs`, `testing`, or a repository name.
@@ -18,6 +18,22 @@ Reactive Memory is a local durable memory core:
 
 Treat the server as a retrieval and filing system, not as a transcript archive.
 NPU is used by ReactiveMemory as an optional support model, not as the main agent runtime: Codex, GitHub Copilot, Claude Code, Claude Desktop, and other MCP clients keep using their own primary agent model while ReactiveMemory optionally accelerates local embedding and summarisation support work.
+
+## Connect multiple computers to one core
+
+1. Start ReactiveMemory once on a reachable LAN host with `--transport http` or `ReactiveMemoryServer__Transport=http`. Configure a TLS certificate trusted by the clients, add the endpoint's hostname or IP to `AllowedHosts`, and set `ReactiveMemoryServer__ApiKey` from a secret store. The host key requires at least 32 characters.
+2. Point each client at the same Streamable HTTP endpoint, including clients running on the host. Use `https://<host>:7443/mcp` when following the example setup and send `Authorization: Bearer <key>`. A key grants read and write access to the whole core, including deletion, so share it only with trusted clients.
+3. Call `reactivememory_status` on each computer. For a shared-state check, add a test drawer from one computer with `reactivememory_add_drawer`, then pass its `drawerId` to `reactivememory_get_drawer` on another computer.
+
+For Codex, put the key in `REACTIVEMEMORY_LAN_TOKEN` in each client's environment and configure `config.toml` with the URL and environment variable name.
+
+```toml
+[mcp_servers.reactivememory]
+url = "https://memory.example.internal:7443/mcp"
+bearer_token_env_var = "REACTIVEMEMORY_LAN_TOKEN"
+```
+
+Keep the data directories on the host and give each core a single running server owner. Use a consistent project sector and pass a stable agent name for prompt reactions, managed writes, and diaries. The LAN endpoint provides the shared memory tools. Use stdio on the host for cataloging, hook settings and acknowledgements, reconnect, legacy migration, and standalone model diagnostics. Stop the HTTP server before using stdio to maintain the same data directories. [Host setup and client troubleshooting](https://github.com/ChrisPulman/ReactiveMemory.MCP.Server/blob/main/README.md#share-a-memory-core-across-computers)
 
 ## Managed Memory Workflow
 
@@ -45,9 +61,9 @@ Use the managed memory APIs when you want ReactiveMemory to classify, reject uns
 
 ## Background Project Catalogs
 
-Use `reactivememory_catalog_project` to queue incremental repository mining without making an agent wait for a filesystem scan. Poll with `reactivememory_catalog_status`, and cancel obsolete work with `reactivememory_catalog_cancel`. Catalog jobs are bounded, timed, single-consumer background operations; the returned job ID is the durable handoff handle while the server remains running.
+In stdio mode, use `reactivememory_catalog_project` to queue incremental repository mining on the computer with the project files. Poll with `reactivememory_catalog_status`, and cancel obsolete work with `reactivememory_catalog_cancel`. Catalog jobs are bounded, timed, single-consumer background operations. Use the returned job ID to track the job while the server remains running. When working remotely, file selected project memories through the shared endpoint with `reactivememory_memory_add` or `reactivememory_add_drawer`.
 
-Use `reactivememory_migrate_legacy_storage` without `apply` first when upgrading an older core. Apply only after reviewing the dry-run summary. The migration reconciles vector indexes while preserving drawer JSON, orphan vectors, and SQLite facts.
+In stdio mode, use `reactivememory_migrate_legacy_storage` without `apply` first when upgrading an older core. Apply only after reviewing the dry-run summary. The migration reconciles vector indexes while preserving drawer JSON, orphan vectors, and SQLite facts.
 
 ## What To Store
 
@@ -104,10 +120,11 @@ When information changes:
 
 Use increasingly specific retrieval:
 
-1. Search relays with the user's terms plus likely project/domain terms.
-2. Search drawers with sector/vault filters when taxonomy is known.
-3. Query facts for named services, repositories, people, components, or decisions.
-4. Traverse or follow tunnels when a topic appears to bridge sectors or vaults.
+1. Start with `reactivememory_context_pack` for a cross-project handoff or a bounded overview of several sectors.
+2. Search relays with the user's terms plus likely project/domain terms for focused routing.
+3. Search drawers with sector/vault filters when taxonomy is known.
+4. Query facts for named services, repositories, people, components, or decisions.
+5. Traverse or follow tunnels when a topic appears to bridge sectors or vaults.
 
 Use `reactivememory_entities_lookup` or `reactivememory_entities_list` when a named entity may have accumulated facts or related memories.
 
@@ -134,7 +151,7 @@ Prefer one focused drawer over a mixed grab bag. If multiple unrelated durable f
 ## Tool Selection Quick Reference
 
 - `reactivememory_status`: initial health and core summary.
-- `reactivememory_local_model_status`: optional local model/NPU provider diagnostics and fallback status.
+- `reactivememory_local_model_status`: optional local model/NPU provider diagnostics and fallback status in stdio mode.
 - `reactivememory_memory_classify`, `reactivememory_memory_should_store`: audit managed-memory storage decisions.
 - `reactivememory_memory_add`, `reactivememory_memory_get_relevant`, `reactivememory_memory_summarise`, `reactivememory_memory_prune`, `reactivememory_memory_automanage`: managed memory equivalents for `memory.add`, `memory.getRelevant`, `memory.summarise`, `memory.prune`, and `memory.automanage`.
 - `reactivememory_react_to_prompt`: first memory reaction for an incoming prompt.
@@ -147,6 +164,6 @@ Prefer one focused drawer over a mixed grab bag. If multiple unrelated durable f
 - `reactivememory_list_sectors`, `reactivememory_list_vaults`, `reactivememory_get_taxonomy`: inspect filing structure.
 - `reactivememory_facts_query`, `reactivememory_facts_add`, `reactivememory_facts_invalidate`, `reactivememory_facts_timeline`: manage changing entity facts.
 - `reactivememory_diary_write`: concise session summary after meaningful work.
-- `reactivememory_catalog_project`, `reactivememory_catalog_status`, `reactivememory_catalog_cancel`: non-blocking incremental project catalog lifecycle.
-- `reactivememory_migrate_legacy_storage`: dry-run-first legacy vector index reconciliation.
+- `reactivememory_catalog_project`, `reactivememory_catalog_status`, `reactivememory_catalog_cancel`: non-blocking incremental project catalog lifecycle in stdio mode.
+- `reactivememory_migrate_legacy_storage`: dry-run-first legacy vector index reconciliation in stdio mode.
 - `reactivememory_traverse`, `reactivememory_find_tunnels`, `reactivememory_follow_tunnels`: navigate cross-domain memory.
