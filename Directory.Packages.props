@@ -13,7 +13,7 @@
     <PackageVersion Include="MinVer" Version="8.0.0" />
     <PackageVersion Include="TUnit" Version="1.92.1" />
     <PackageVersion Include="TUnit.Assertions" Version="1.95.8" />
-    <PackageVersion Include="Roslynator.Analyzers" Version="5.0.1" />
+    <PackageVersion Include="Roslynator.Analyzers" Version="5.1.0" />
     <PackageVersion Include="StyleSharp.Analyzers" Version="$(RoslynAnalysersVersion)" />
     <PackageVersion Include="PerformanceSharp.Analyzers" Version="$(RoslynAnalysersVersion)" />
     <PackageVersion Include="SecuritySharp.Analyzers" Version="$(RoslynAnalysersVersion)" />
